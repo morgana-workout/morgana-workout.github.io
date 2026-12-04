@@ -268,14 +268,14 @@ T('Push down / French press', 'Laterale', ctxVis, SG.elb, 'max', [gOmero({ err: 
 ['Affondo bulgaro (split squat bulgaro)', 'Affondi (avanti / camminata)', 'Affondo posteriore senza peso', 'Split squat', 'Step up', 'RDL B-stance / monopodalico'].forEach(n => { if (R[n]) R[n].gambe = true; });
 // punti da disegnare: nelle viste laterali solo il lato verso la telecamera
 // punti da disegnare: solo quelli utili alle misure dell'esercizio (+ busto), e nelle viste laterali solo il lato verso il telefono
-function only(name, frames) { const d = R[name]; if (!d || !frames.length) return null;
+function only(name, frames, vista) { const d = R[name]; if (!d || !frames.length) return null;
   const mid = frames[Math.floor(frames.length / 2)]; let c; try { c = d.ctx(frames); } catch (e) { c = { s: 0 }; }
   const rules = rulesFor(name, c, {}); REC = new Set(); rules.forEach(r => { try { r.fase === 'speciale' ? r.calcola(frames, { start: 0, key: frames.length - 1, end: frames.length - 1 }, c) : r.misura(mid, c); } catch (e) {} }); const used = [...REC]; REC = null;
   let set;
   if (!used.length) set = null;
   else { set = new Set(used.filter(i => i >= 11)); [11, 12, 23, 24].forEach(i => set.add(i));
     if (used.some(i => i >= 25)) { [25, 26, 27, 28].forEach(i => set.add(i)); if (Object.keys(CUE).some(k => CUE[k].includes(name))) [29, 30, 31, 32].forEach(i => set.add(i)); } }
-  if (d.vista === 'Laterale') { const v = s => frames.reduce((a, f) => a + vis(f, s), 0); const s = v(0) >= v(1) ? 0 : 1;
+  if ((vista || d.vista) === 'Laterale') { const v = s => frames.reduce((a, f) => a + vis(f, s), 0); const s = v(0) >= v(1) ? 0 : 1;
     const side = new Set([11, 13, 15, 23, 25, 27, 29, 31].map(i => i + s)); if (d.gambe) [23, 25, 27, 29, 31].forEach(i => side.add(i + 1 - s));
     set = set ? new Set([...set].filter(i => side.has(i))) : side; }
   if (!set) return null; const keep = [...set].filter(i => SK.some(([a, b]) => (a === i && set.has(b)) || (b === i && set.has(a)))); return keep; }
@@ -321,7 +321,7 @@ function guides(name, frames, A) {
   const arc = (a, b, bulge, txt, at) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const d = [b[0] - a[0], b[1] - a[1]]; const nx = -d[1] / W, ny = d[0] * W; const L = Math.hypot(nx * W, ny) || 1; out.push({ type: 'arco', pts: [a, [m[0] + nx / L * bulge / W, m[1] + ny / L * bulge], b] }); if (txt) out.push({ type: 'testo', pts: [at || m], text: txt }); };
   const arrow = (a, b, txt, at) => { out.push({ type: 'freccia', pts: [a, b] }); if (txt) out.push({ type: 'testo', pts: [at || [(a[0] + b[0]) / 2 + 0.02, (a[1] + b[1]) / 2]], text: txt }); };
   const dline = (a, b) => out.push({ type: 'tratteggio', pts: [a, b] });
-  const sides = (A.def.vista === 'Laterale') ? [c.s] : [0, 1];
+  const sides = ((A.vista || A.def.vista) === 'Laterale') ? [c.s] : [0, 1];
   const torso = Math.hypot((q(fs, 'spalla', c.s)[0] - q(fs, 'anca', c.s)[0]) * W, q(fs, 'spalla', c.s)[1] - q(fs, 'anca', c.s)[1]) || 0.25;
   if (g === 'lat') { sides.forEach((s, k) => { const e = q(fs, 'gomito', s), sh = q(fs, 'spalla', s), h = q(fs, 'anca', s); const t = [h[0] + (e[0] - h[0]) * .3, sh[1] + (h[1] - sh[1]) * .6]; const out1 = Math.sign(e[0] - (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2) || 1; arc(e, t, out1 < 0 ? 0.03 : -0.03, null); });
     const rg = A.res.find(x => x.r.id === 'gomiti'); if (rg) { const s0 = q(fs, 'spalla', 0), s1 = q(fs, 'spalla', 1), cx = (s0[0] + s1[0]) / 2, half = Math.abs(s1[0] - s0[0]) / 2, lim = half * rg.r.max / 100, y0 = Math.min(s0[1], s1[1]) - half * 0.4 * W, y1 = (q(fs, 'anca', 0)[1] + q(fs, 'anca', 1)[1]) / 2; dline([cx - lim, y0], [cx - lim, y1]); dline([cx + lim, y0], [cx + lim, y1]); out.push({ type: 'testo', pts: [[cx - 0.2, y1 + 0.035]], text: 'gomiti dentro le linee, verso i fianchi' }); }
@@ -351,7 +351,7 @@ function rulesFor(name, c, over) {
   const o = (over && over[name]) || {};
   return list.map(r => Object.assign({}, r, o[r.id] || {})).filter(r => r.on !== false);
 }
-function analyze(name, frames, ar, over) {
+function analyze(name, frames, ar, over, vista) {
   AR = ar; const def = R[name]; if (!def || frames.length < 5) return null;
   const c = def.ctx(frames);
   const reps = findReps(frames, f => def.segnale(f, c), def.chiave);
@@ -360,7 +360,7 @@ function analyze(name, frames, ar, over) {
   const res = rules.map(r => {
     REC = new Set(); try { r.fase === 'speciale' ? r.calcola(frames, reps[0], c) : r.misura(frames[reps[0].key], c); } catch (e) {} const idx = [...REC]; REC = null;
     // gradi mostrati solo se affidabili: angoli di anca/ginocchio/busto/tibia sul piano sagittale (studi: errore medio ~3-5°)
-    const num = r.u === '°' && def.vista === 'Laterale' && r.num !== false && idx.length && idx.every(i => SAG.includes(i));
+    const num = r.u === '°' && (vista || def.vista) === 'Laterale' && r.num !== false && idx.length && idx.every(i => SAG.includes(i));
     const tol = r.u === '°' ? 5 : 10;
     const q = i => Math.min(...idx.map(j => frames[i].lm[j][2]));
     const per = reps.map(rep => {
@@ -376,7 +376,7 @@ function analyze(name, frames, ar, over) {
     const ok = valid.length > 0;
     return { r, per, worst, best, num: num && ok && per[worst].q >= 0.8, tol, incerta: !ok, fail: ok && out(per[worst].v) > tol, okRep: ok && out(per[best].v) === 0 ? best : null, dev: ok ? out(per[worst].v) : 0 };
   });
-  return { c, reps, res, def };
+  return { c, reps, res, def, vista: vista || def.vista };
 }
 function fmtV(r, v) { if (r.u === '°') return Math.round(v) + '°'; return Math.round(v) + '%'; }
 function rangeTxt(r) { const lo = r.min <= -90 ? null : r.min, hi = r.max >= 180 ? null : r.max; if (lo == null) return 'max ' + hi + r.u; if (hi == null) return 'almeno ' + lo + r.u; return lo + '–' + hi + r.u; }

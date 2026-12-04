@@ -526,6 +526,7 @@ $('#panel').addEventListener('input',e=>{const t=e.target;const id=t.dataset.id;
  if(t.dataset.f==='text'){const c=P.captions.find(x=>x.id===id);if(c){c.text=t.value;if(c.ai)c.lib=libScore(c.text,exFind(P.esercizio))>=0.6||!c.ai;save()}}
 });
 $('#panel').addEventListener('change',e=>{const t=e.target;const id=t.dataset.id;
+ if(t.id==='auEx'){P.esercizio=t.value;save();renderEditor();toast('Esercizio salvato');return}
  if(t.dataset.f==='start'||t.dataset.f==='end'){const x=P.captions.find(c=>c.id===id)||P.marks.find(m=>m.id===id);if(x){snap();x[t.dataset.f]=clamp(+t.value||0,0,DUR);if(x.end<x.start)x.end=x.start+0.5;save();renderTL()}}
  if(t.dataset.ff){const f=P.freezes.find(x=>x.id===id);if(f){snap();f[t.dataset.ff]=t.dataset.ff==='d'?clamp(+t.value||S.fz,0.5,10):t.value;save();renderTL();renderPanel()}}
  if(t.dataset.up){const f=P.freezes.find(x=>x.id===t.dataset.up);const file=t.files[0];if(f&&file){fileToDataURL(file,1600).then(d=>{snap();f.src='img';f.img=d;IMG.delete(f.id);save();enterFz(f)})}}});
@@ -549,6 +550,7 @@ $('#panel').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(a==='auto'){P.esercizio=($('#auEx')||{}).value?.trim()||P.esercizio;if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');return}autoGenera();return}
  if(a==='skel'){P.showSkel=!P.showSkel;save();renderPanel();return}
  if(a==='guide'){P.showGuide=!P.showGuide;save();renderPanel();return}
+ if(a==='setV'){P.vista=b.dataset.v;save();renderEditor();toast('Vista salvata: tocca Genera per aggiornare il video');return}
  if(a==='setEx'){P.esercizio=$('#aiEx').value.trim();if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');P.esercizio='';return}P.vista=$('#aiV').value;save();renderEditor();toast('Salvato');return}
  if(a==='useAiEx'){P.esercizio=P.ai.esercizio;save();renderEditor();return}
  if(a==='addDubbio'){const d=P.ai.dubbi[+b.dataset.i];if(d){applyError(d,true);P.ai.dubbi.splice(+b.dataset.i,1);save();renderTL();renderPanel()}return}
@@ -636,7 +638,8 @@ function renderExport(el){const n=unverified().length;
 /* ---------- automatico (articolazioni + regole) ---------- */
 function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR=D?POSE.rulesFor(P.esercizio,{s:0},RULES_OVER).length:0;
  return `<div class="card"><h3 style="font-size:16px">${ico('spark','style="vertical-align:-3px"')} Video automatico</h3><p class="small mut">L'app segue spalle, gomiti, anche, ginocchia e caviglie a ogni fotogramma, misura ogni ripetizione, la confronta con i tuoi range e monta da sola stop ERRORE e CORRETTO con linee, figura corretta e valori. Gira sul telefono: gratis e il video non esce dal dispositivo.</p>
- <label class="f">Esercizio</label><select id="auEx">${opts.map(n=>`<option ${n===P.esercizio?'selected':''}>${esc(n)}</option>`).join('')}${P.esercizio&&!D?`<option selected value="${esc(P.esercizio)}">${esc(P.esercizio)} (senza regole automatiche)</option>`:''}</select>
+ <label class="f">Esercizio</label><select id="auEx" data-auto="1">${opts.map(n=>`<option ${n===P.esercizio?'selected':''}>${esc(n)}</option>`).join('')}${P.esercizio&&!D?`<option selected value="${esc(P.esercizio)}">${esc(P.esercizio)} (senza regole automatiche)</option>`:''}</select>
+ <label class="f">Vista di ripresa</label><div class="seg">${VISTE.map(v=>`<button type="button" data-act="setV" data-v="${v}" class="${v===P.vista?'on':''}">${v}</button>`).join('')}</div>${D&&P.vista&&D.vista!==P.vista?`<p class="small" style="color:#c2241b;margin:6px 0 0">Per questo esercizio le misure sono pensate per la vista ${esc(D.vista.toLowerCase())}: con la vista ${esc(P.vista.toLowerCase())} alcune misure possono risultare meno precise.</p>`:''}
  ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo. ${nR?nR+' misure automatiche (modificabili in Libreria)':'Nessuna misura automatica: per questo esercizio controlla Gemini'} + controllo visivo Gemini sugli errori della tua libreria${S.key?'':' (serve la chiave in Impostazioni)'}.</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
@@ -647,8 +650,8 @@ const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
 async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un esercizio con regole automatiche');return}if(PL.playing)stopPlay();const btn=$('#auGo');if(btn)btn.disabled=true;
  try{const frames=await POSE.track(V2,seekV2,P.trim.a,P.trim.b,aiStatus);
   if(frames.length<8){toast('Non vedo bene la persona: serve la cliente intera nell\'inquadratura');aiStatus('');return}
-  aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER);if(!A){toast('Analisi non riuscita');return}
-  snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames);const OL=P.skelOnly;
+  aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER,P.vista);if(!A){toast('Analisi non riuscita');return}
+  snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames,P.vista);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
   P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
   const RW=f=>f&&f.raw?{t:f.t,lm:f.raw}:f;
