@@ -155,9 +155,15 @@ R['Lat machine presa larga'] = {
   vista: 'Posteriore', frase: 'Gomiti ai fianchi, petto alto',
   ctx: () => ({ s: 0 }), segnale: f => (f.lm[15][1] + f.lm[16][1]) / 2, chiave: 'max',
   regole: [
-    { id: 'gomiti', nome: 'Apertura dei gomiti (distanza gomiti / spalle)', err: 'Gomiti larghi', ok: 'Gomiti verso i fianchi', fase: 'chiave', min: 0, max: 150, u: '%',
-      misura: f => len(sub(P(f, 'gomito', 0), P(f, 'gomito', 1))) / len(sub(P(f, 'spalla', 0), P(f, 'spalla', 1))) * 100,
-      disegna: f => { const s0 = P(f, 'spalla', 0), s1 = P(f, 'spalla', 1), g0 = P(f, 'gomito', 0), g1 = P(f, 'gomito', 1), h0 = P(f, 'anca', 0), h1 = P(f, 'anca', 1); const t0 = [s0[0] + (h0[0] - s0[0]) * .5, s0[1] + (h0[1] - s0[1]) * .5], t1 = [s1[0] + (h1[0] - s1[0]) * .5, s1[1] + (h1[1] - s1[1]) * .5]; return { rosso: lines([s0, g0], [s1, g1]), verde: lines([g0, t0], [g1, t1]) }; } }],
+    { id: 'gomiti', nome: 'Gomiti entro le linee (durante la ripetizione)', err: 'Gomiti che si allargano a metà ripetizione', ok: 'Gomiti verso i fianchi, dentro le linee', fase: 'tutto', min: 0, max: 150, u: '%', num: false,
+      // distanza del gomito dal centro del busto, in rapporto a mezza larghezza spalle; contata solo quando i gomiti sono scesi all'altezza delle spalle o sotto
+      misura: f => { const s0 = P(f, 'spalla', 0), s1 = P(f, 'spalla', 1), g0 = P(f, 'gomito', 0), g1 = P(f, 'gomito', 1); const cx = (s0[0] + s1[0]) / 2, half = Math.abs(s1[0] - s0[0]) / 2 || 0.05, sy = (s0[1] + s1[1]) / 2;
+        if ((g0[1] + g1[1]) / 2 < sy - half * 0.3) return NaN; return Math.max(Math.abs(g0[0] - cx), Math.abs(g1[0] - cx)) / half * 100; },
+      disegna: (f, c, f0, r) => { const s0 = P(f, 'spalla', 0), s1 = P(f, 'spalla', 1), g0 = P(f, 'gomito', 0), g1 = P(f, 'gomito', 1), h0 = P(f, 'anca', 0), h1 = P(f, 'anca', 1);
+        const cx = (s0[0] + s1[0]) / 2, half = Math.abs(s1[0] - s0[0]) / 2 || 0.05, lim = half * ((r && r.max) || 150) / 100, y0 = Math.min(s0[1], s1[1]) - half * 0.4, y1 = (h0[1] + h1[1]) / 2;
+        const fix = {}; [[g0, 0], [g1, 1]].forEach(([g, s]) => { const d = g[0] - cx; if (Math.abs(d) > lim) fix['gomito@' + s] = N([cx + Math.sign(d) * lim * 0.92, g[1]]); });
+        const far = Math.abs(g0[0] - cx) > Math.abs(g1[0] - cx) ? g0 : g1;
+        return { rosso: lines([s0, g0], [s1, g1]), verde: lines([[cx - lim, y0], [cx - lim, y1]], [[cx + lim, y0], [cx + lim, y1]]), fix, cerchio: N(far) }; } }],
   visive: [['Petto basso', 'Petto alto']] };
 R['Pullover (cavo / manubrio)'] = {
   vista: 'Laterale', frase: 'Gomiti bloccati, disegna un arco',
@@ -274,7 +280,7 @@ function only(name, frames) { const d = R[name]; if (!d || !frames.length) retur
     set = set ? new Set([...set].filter(i => side.has(i))) : side; }
   if (!set) return null; const keep = [...set].filter(i => SK.some(([a, b]) => (a === i && set.has(b)) || (b === i && set.has(a)))); return keep; }
 // riduce il tremolio dei punti (media mobile pesata sulla visibilità)
-function smoothFrames(fr, w = 2) { return fr.map((f, i) => ({ t: f.t, lm: f.lm.map((p, j) => { let x = 0, y = 0, n = 0; for (let k = Math.max(0, i - w); k <= Math.min(fr.length - 1, i + w); k++) { const q = fr[k].lm[j]; const wt = (q[2] || 0.1) * (w + 1 - Math.abs(k - i)); x += q[0] * wt; y += q[1] * wt; n += wt; } return [+(x / n).toFixed(4), +(y / n).toFixed(4), p[2], p[3]]; }) })); }
+function smoothFrames(fr, w = 2) { return fr.map((f, i) => ({ t: f.t, raw: f.lm, lm: f.lm.map((p, j) => { let x = 0, y = 0, n = 0; for (let k = Math.max(0, i - w); k <= Math.min(fr.length - 1, i + w); k++) { const q = fr[k].lm[j]; const wt = (q[2] || 0.1) * (w + 1 - Math.abs(k - i)); x += q[0] * wt; y += q[1] * wt; n += wt; } return [+(x / n).toFixed(4), +(y / n).toFixed(4), p[2], p[3]]; }) })); }
 
 
 // spostamento del peso sui piedi e orientamento del bacino (frecce verdi), dalle frasi della libreria
@@ -292,7 +298,7 @@ function cues(name, f, s) { const out = []; const lm = f.lm; const hl = lm[29 + 
   if (b && hp) { const d = b === 'indietro' ? [back * L / AR, 0] : b === 'giu' ? [back * L * .7 / AR, L * .7] : [0, -L]; out.push([[hp[0], hp[1]], [hp[0] + d[0], hp[1] + d[1]]]); }
   return out; }
 function fixArrows(f, c, fix) { const out = []; if (!fix) return out; const sd = fix._s != null ? fix._s : c.s;
-  for (const k in fix) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; const a = f.lm[i], b = fix[k]; if (Math.hypot((b[0] - a[0]) * AR, b[1] - a[1]) > 0.025) out.push([[a[0], a[1]], [a[0] + (b[0] - a[0]) * .85, a[1] + (b[1] - a[1]) * .85]]); }
+  for (const kk in fix) { if (kk === '_s') continue; const [k, ss] = kk.split('@'); const i = Array.isArray(I[k]) ? I[k][ss != null ? +ss : sd] : I[k]; const a = f.lm[i], b = fix[kk]; if (Math.hypot((b[0] - a[0]) * AR, b[1] - a[1]) > 0.025) out.push([[a[0], a[1]], [a[0] + (b[0] - a[0]) * .85, a[1] + (b[1] - a[1]) * .85]]); }
   return out; }
 
 
@@ -317,7 +323,8 @@ function guides(name, frames, A) {
   const dline = (a, b) => out.push({ type: 'tratteggio', pts: [a, b] });
   const sides = (A.def.vista === 'Laterale') ? [c.s] : [0, 1];
   const torso = Math.hypot((q(fs, 'spalla', c.s)[0] - q(fs, 'anca', c.s)[0]) * W, q(fs, 'spalla', c.s)[1] - q(fs, 'anca', c.s)[1]) || 0.25;
-  if (g === 'lat') { sides.forEach((s, k) => { const e = q(fs, 'gomito', s), sh = q(fs, 'spalla', s), h = q(fs, 'anca', s); const t = [h[0] + (e[0] - h[0]) * .3, sh[1] + (h[1] - sh[1]) * .6]; const out1 = Math.sign(e[0] - (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2) || 1; arc(e, t, out1 < 0 ? 0.03 : -0.03, k ? null : 'gomiti ai fianchi', [Math.min(e[0], t[0]) - 0.02, (e[1] + t[1]) / 2]); });
+  if (g === 'lat') { sides.forEach((s, k) => { const e = q(fs, 'gomito', s), sh = q(fs, 'spalla', s), h = q(fs, 'anca', s); const t = [h[0] + (e[0] - h[0]) * .3, sh[1] + (h[1] - sh[1]) * .6]; const out1 = Math.sign(e[0] - (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2) || 1; arc(e, t, out1 < 0 ? 0.03 : -0.03, null); });
+    const rg = A.res.find(x => x.r.id === 'gomiti'); if (rg) { const s0 = q(fs, 'spalla', 0), s1 = q(fs, 'spalla', 1), cx = (s0[0] + s1[0]) / 2, half = Math.abs(s1[0] - s0[0]) / 2, lim = half * rg.r.max / 100, y0 = Math.min(s0[1], s1[1]) - half * 0.4 * W, y1 = (q(fs, 'anca', 0)[1] + q(fs, 'anca', 1)[1]) / 2; dline([cx - lim, y0], [cx - lim, y1]); dline([cx + lim, y0], [cx + lim, y1]); out.push({ type: 'testo', pts: [[cx - 0.2, y1 + 0.035]], text: 'gomiti dentro le linee, verso i fianchi' }); }
     const m = [(q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2, (q(fs, 'spalla', 0)[1] + q(fs, 'spalla', 1)[1]) / 2 + torso * .25]; arrow([m[0], m[1] + torso * .2], [m[0], m[1] - torso * .05], 'petto alto', [m[0] + 0.03, m[1] + torso * .05]); }
   if (g === 'alzate') { sides.forEach((s, k) => { const w = q(fs, 'polso', s), sh = q(fs, 'spalla', s), e = q(fs, 'gomito', s); const arm = Math.hypot((w[0] - sh[0]) * W, w[1] - sh[1]); const dir = Math.sign(w[0] - (sides.length > 1 ? (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2 : q(fs, 'anca', s)[0])) || (s ? -1 : 1); const t = [sh[0] + dir * arm / W, sh[1]]; arc(w, t, 0.05 * (dir > 0 ? 1 : -1), k ? null : 'arco, gomito disteso', [w[0] + dir * 0.02, w[1] - 0.05]); dline([sh[0] - dir * 0.03, sh[1]], [t[0] + dir * 0.02, sh[1]]); });
     out.push({ type: 'testo', pts: [[0.06, q(fs, 'spalla', 0)[1] - 0.03]], text: "fino all'altezza della spalla" }); }
@@ -359,10 +366,10 @@ function analyze(name, frames, ar, over) {
     const per = reps.map(rep => {
       if (r.fase === 'speciale') { const o = r.calcola(frames, rep, c); return { v: o.v, i: rep.key, f0: o.f0 }; }
       if (r.fase === 'escursione') { let mn = 1e9, mx = -1e9, imx = rep.key; for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (v < mn) mn = v; if (v > mx) { mx = v; imx = i; } } const v0 = r.misura(frames[rep.start], c); let iw = rep.start, dw = -1; for (let i = rep.start; i <= rep.end; i++) { const d = Math.abs(r.misura(frames[i], c) - v0); if (d > dw) { dw = d; iw = i; } } return { v: mx - mn, i: iw, f0: frames[rep.start] }; }
-      if (r.fase === 'tutto') { const o = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0; let bi = rep.start, bv = r.misura(frames[rep.start], c); for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (o(v) > o(bv)) { bv = v; bi = i; } } return { v: bv, i: bi, f0: frames[rep.start] }; }
+      if (r.fase === 'tutto') { const o = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0; let bi = -1, bv = NaN; for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (!isFinite(v)) continue; if (bi < 0 || o(v) > o(bv)) { bv = v; bi = i; } } return { v: bv, i: bi < 0 ? rep.key : bi, f0: frames[rep.start], nd: bi < 0 }; }
       const i = r.fase === 'partenza' ? rep.start : rep.key; return { v: r.misura(frames[i], c), i, f0: frames[rep.start] };
     });
-    per.forEach(p => { p.q = q(p.i); });
+    per.forEach(p => { p.q = p.nd || !isFinite(p.v) ? 0 : q(p.i); });
     const out = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0;
     const valid = per.map((p, k) => k).filter(k => per[k].q >= 0.5);
     let worst = valid[0] ?? 0, best = valid[0] ?? 0; valid.forEach(k => { if (out(per[k].v) > out(per[worst].v)) worst = k; if (out(per[k].v) < out(per[best].v)) best = k; });
@@ -374,6 +381,6 @@ function analyze(name, frames, ar, over) {
 function fmtV(r, v) { if (r.u === '°') return Math.round(v) + '°'; return Math.round(v) + '%'; }
 function rangeTxt(r) { const lo = r.min <= -90 ? null : r.min, hi = r.max >= 180 ? null : r.max; if (lo == null) return 'max ' + hi + r.u; if (hi == null) return 'almeno ' + lo + r.u; return lo + '–' + hi + r.u; }
 const SK = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 31], [24, 26], [26, 28], [28, 32]];
-function fixedPose(f, c, fix) { const lm = f.lm.map(p => p.slice()); const sd = fix && fix._s != null ? fix._s : c.s; for (const k in fix || {}) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; lm[i] = [fix[k][0], fix[k][1], 1]; } return lm; }
+function fixedPose(f, c, fix) { const lm = f.lm.map(p => p.slice()); const sd = fix && fix._s != null ? fix._s : c.s; for (const kk in fix || {}) { if (kk === '_s') continue; const [k, ss] = kk.split('@'); const i = Array.isArray(I[k]) ? I[k][ss != null ? +ss : sd] : I[k]; lm[i] = [fix[kk][0], fix[kk][1], 1]; } return lm; }
 return { guides, cues, fixArrows, only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
 })();
