@@ -180,9 +180,10 @@ R['Curl bicipiti (manubri/bilanciere/cavo)'] = {
   vista: 'Laterale', frase: 'Gomiti fermi ai fianchi, cavo verticale',
   ctx: fr => ({ s: vis(fr[0], 0) >= vis(fr[0], 1) ? 0 : 1 }), segnale: (f, c) => ang(P(f, 'spalla', c.s), P(f, 'gomito', c.s), P(f, 'polso', c.s)), chiave: 'min',
   regole: [
-    { id: 'gom', nome: 'Stabilità del gomito (escursione omero dal verticale)', err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi', fase: 'escursione', min: 0, max: 8, u: '°',
+    { id: 'gom', nome: 'Stabilità del gomito (escursione omero dal verticale)', err: 'Gomiti che avanzano', ok: 'Gomito fermo davanti allo sterno', fase: 'escursione', min: 0, max: 8, u: '°',
       misura: (f, c) => inclV(P(f, 'spalla', c.s), P(f, 'gomito', c.s)),
-      disegna: (f, c) => { const s = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s), L = len(sub(g, s)); return { rosso: lines([s, g]), verde: lines([s, [s[0], s[1] + L]]), fix: { gomito: N([s[0], s[1] + L]) }, cerchio: N(g) }; } }],
+      // corretto: gomito bloccato poco davanti allo sterno, sempre nella stessa posizione (non avanti né indietro)
+      davanti: 15, disegna: (f, c, f0, r) => { const s = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s), t = elbowFront(f, c, (r && r.davanti) || 15); return { rosso: lines([s, g]), verde: lines([s, t]), fix: { gomito: N(t) }, cerchio: N(g) }; } }],
   visive: [['Cavo in diagonale', 'Cavo più vicino e verticale']] };
 
 
@@ -202,7 +203,9 @@ function gBusto(o) { return Object.assign({ id: 'busto', nome: 'Oscillazione del
   disegna: (f, c, f0) => { const sp = P(f, 'spalla', c.s), h = P(f, 'anca', c.s), d = sub(P(f0, 'spalla', c.s), P(f0, 'anca', c.s)); const t = [h[0] + d[0], h[1] + d[1]]; return { rosso: lines([sp, h]), verde: lines([h, t]), fix: { spalla: N(t) } }; } }); }
 function gOmero(o) { return Object.assign({ id: 'omero', nome: "Stabilità del gomito (escursione dell'omero)", u: '°', fase: 'escursione', min: 0, max: 8, err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi' }, o, {
   misura: (f, c) => inclV(P(f, 'spalla', c.s), P(f, 'gomito', c.s)),
-  disegna: (f, c, f0) => { const sp = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s), d = sub(P(f0, 'gomito', c.s), P(f0, 'spalla', c.s)); const t = [sp[0] + d[0], sp[1] + d[1]]; return { rosso: lines([sp, g]), verde: lines([sp, t]), fix: { gomito: N(t) }, cerchio: N(g) }; } }); }
+  disegna: (f, c, f0, r) => { const sp = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s); let t; if (r && r.davanti) t = elbowFront(f, c, r.davanti); else { const d = sub(P(f0, 'gomito', c.s), P(f0, 'spalla', c.s)); t = [sp[0] + d[0], sp[1] + d[1]]; } return { rosso: lines([sp, g]), verde: lines([sp, t]), fix: { gomito: N(t) }, cerchio: N(g) }; } }); }
+// posizione ideale del gomito: braccio inclinato di pochi gradi in avanti (davanti allo sterno), lunghezza del braccio della cliente
+function elbowFront(f, c, deg) { const sp = P(f, 'spalla', c.s), L = len(sub(P(f, 'gomito', c.s), sp)) || 0.1, dir = facing(f, c.s), a = deg * Math.PI / 180; return [sp[0] + dir * L * Math.sin(a), sp[1] + L * Math.cos(a)]; }
 function gProf(o) { return Object.assign({ id: 'prof', nome: 'Profondità (coscia rispetto al parallelo)', u: '°', fase: 'chiave', min: -90, max: 10, err: 'Discesa poco profonda', ok: 'Scendi fino a cosce parallele o più giù' }, o, {
   misura: (f, c) => { const h = P(f, 'anca', c.s), k = P(f, 'ginocchio', c.s); return Math.atan2(k[1] - h[1], Math.abs(k[0] - h[0])) * 180 / Math.PI; },
   disegna: (f, c) => { const h = P(f, 'anca', c.s), k = P(f, 'ginocchio', c.s); return { rosso: lines([h, k]), verde: lines([[h[0], k[1]], k]), fix: { anca: N([h[0], k[1]]) }, cerchio: N(h) }; } }); }
@@ -222,7 +225,8 @@ const SG = { hipY: f => (f.lm[23][1] + f.lm[24][1]) / 2, shY: f => (f.lm[11][1] 
 function T(name, vista, ctx, segnale, chiave, regole, visive) { if (!R[name]) R[name] = { vista, ctx, segnale, chiave, regole, visive: visive || [] }; }
 const estBasso = o => gAng(Object.assign({ id: 'est', k: 'elb', fase: 'partenza', nome: 'Estensione del gomito in partenza', min: 150, max: 181, err: 'Ripetizioni parziali', ok: 'Scendi fino a braccio quasi disteso' }, o));
 // bicipiti
-['Bayesian curl', 'Curl a martello'].forEach(n => T(n, 'Laterale', ctxMove(15), SG.elb, 'min', [gOmero(), estBasso(), gBusto()]));
+T('Bayesian curl', 'Laterale', ctxMove(15), SG.elb, 'min', [gOmero(), estBasso(), gBusto()]);
+T('Curl a martello', 'Laterale', ctxMove(15), SG.elb, 'min', [gOmero({ davanti: 15, ok: 'Gomito fermo davanti allo sterno' }), estBasso(), gBusto()]);
 T('Curl su panca inclinata', 'Laterale', ctxMove(15), SG.elb, 'min', [gOmero({ err: 'Gomiti che vanno avanti', ok: 'Gomito fermo, non portarlo in avanti' }), estBasso({ err: "Allungamento non completo", ok: 'Scendi lenta fino a braccia quasi distese' })]);
 T('Curl bicipiti con braccio in appoggio', 'Laterale', ctxMove(15), SG.elb, 'min', [estBasso({ err: 'Discesa accorciata', ok: "Scendi lenta fino all'allungamento completo" })]);
 R['Curl bicipiti (manubri/bilanciere/cavo)'].regole.push(estBasso(), gBusto());
@@ -330,7 +334,7 @@ function guides(name, frames, A) {
     out.push({ type: 'testo', pts: [[0.06, q(fs, 'spalla', 0)[1] - 0.03]], text: "fino all'altezza della spalla" }); }
   if (g === 'press') sides.forEach((s, k) => { const w = q(fs, 'polso', s); arrow(w, [w[0], w[1] - torso * .9], k ? null : 'spingi in verticale'); });
   if (g === 'row') { const w = q(fs, 'polso', c.s), sh = q(fs, 'spalla', c.s), e = q(fs, 'gomito', c.s); const dir = Math.sign(sh[0] - w[0]) || 1; arrow(e, [sh[0] + dir * 0.03, e[1] + torso * .15], 'gomiti indietro lungo il busto'); }
-  if (g === 'curl') { const e = q(fs, 'gomito', c.s), w = q(fs, 'polso', c.s), sh = q(fs, 'spalla', c.s); out.push({ type: 'cerchio', pts: [e, [e[0] + 0.035, e[1]]] }); out.push({ type: 'testo', pts: [[e[0] + 0.05, e[1] + 0.01]], text: 'gomito fermo' }); const fw = Math.sign(w[0] - sh[0]) || 1; arc(w, [sh[0] + fw * 0.05, sh[1] + torso * .1], fw * 0.06); }
+  if (g === 'curl') { const w = q(fs, 'polso', c.s), sh = q(fs, 'spalla', c.s), e0 = q(fs, 'gomito', c.s); const Lp = Math.hypot((e0[0] - sh[0]) * W, e0[1] - sh[1]), dr = facing(fs, c.s), a15 = 15 * Math.PI / 180; const e = name === 'Bayesian curl' || name === 'Curl su panca inclinata' ? e0 : [sh[0] + dr * Lp * Math.sin(a15) / W, sh[1] + Lp * Math.cos(a15)]; out.push({ type: 'linea', pts: [sh, e] }); out.push({ type: 'cerchio', pts: [e, [e[0] + 0.035, e[1]]] }); out.push({ type: 'testo', pts: [[e[0] + 0.05, e[1] + 0.01]], text: 'gomito fermo' }); const fw = Math.sign(w[0] - sh[0]) || 1; arc(w, [sh[0] + fw * 0.05, sh[1] + torso * .1], fw * 0.06); }
   if (g === 'push') { const e = q(fs, 'gomito', c.s), w = q(fs, 'polso', c.s); const L = Math.hypot((w[0] - e[0]) * W, w[1] - e[1]); out.push({ type: 'cerchio', pts: [e, [e[0] + 0.035, e[1]]] }); out.push({ type: 'testo', pts: [[e[0] + 0.05, e[1] + 0.01]], text: 'gomito fermo' }); arrow(w, [e[0], e[1] + L], 'distendi fino in fondo', [e[0] + 0.04, e[1] + L * .7]); }
   if (g === 'pull') { const w = q(fs, 'polso', c.s), h = q(fs, 'anca', c.s), sh = q(fs, 'spalla', c.s); const fw = Math.sign(w[0] - h[0]) || 1; arc(w, [h[0] + fw * 0.05, h[1] - torso * .1], fw * 0.07, "braccia tese, mira all'ombelico", [h[0] + fw * 0.06, h[1] - torso * .3]); }
   if (g === 'hinge') { const w = q(fs, 'polso', c.s), h = q(fs, 'anca', c.s), a = q(fs, 'caviglia', c.s), hl = q(fs, 'tallone', c.s), tp = q(fs, 'punta', c.s); const back = Math.sign(hl[0] - tp[0]) || 1;
@@ -349,7 +353,8 @@ function guides(name, frames, A) {
 // verso in cui guarda la persona nella vista laterale: naso rispetto all'orecchio, altrimenti punta rispetto al tallone
 function facing(f, s) { const n = f.lm[0], e = f.lm[7 + s]; if (n && e && n[2] > 0.4 && e[2] > 0.4 && Math.abs(n[0] - e[0]) > 0.004) return Math.sign(n[0] - e[0]); const t = f.lm[31 + s], h = f.lm[29 + s]; return (t && h && Math.sign(t[0] - h[0])) || 1; }
 const dAv = v => v > 0 ? 'avanti' : 'indietro';
-function decorate(name, r) { if (r.dir) return r; const o = Object.assign({}, r);
+const KW = [[/omero|Stabilità del gomito/, 'gomiti gomito bloccati bloccato fermi fermo fianchi sterno avanzano avanti indietro'], [/Estensione del gomito/, 'disteso distendi allungamento parziali estensione'], [/busto|Busto/, 'busto dondola dondoli slancio oscilla schiena tronco'], [/tibia/i, 'ginocchio ginocchia caviglia avanti tibia'], [/Profondità/, 'scendi profondo profondità parallelo accosciata discesa'], [/gomiti entro|Gomiti entro/, 'gomiti larghi allargano aprono fianchi linee']];
+function decorate(name, r) { const kwm = KW.find(([re]) => re.test(r.nome)); if (r.dir) return kwm && !r.kw ? Object.assign({}, r, { kw: kwm[1] }) : r; const o = Object.assign({}, r); if (kwm) o.kw = kwm[1];
   if (/omero|Stabilità del gomito/.test(r.nome)) { o.dir = (f, c, f0) => { const s = c.s; const d = (f.lm[13 + s][0] - f.lm[11 + s][0]) - (f0.lm[13 + s][0] - f0.lm[11 + s][0]); return dAv(d * facing(f, s)); };
     o.errDir = { avanti: 'Gomiti che vanno in avanti', indietro: 'Gomiti che vanno indietro' }; }
   else if (r.id === 'busto' && r.fase === 'escursione') { o.dir = (f, c, f0) => { const s = c.s; const d = (f.lm[11 + s][0] - f.lm[23 + s][0]) - (f0.lm[11 + s][0] - f0.lm[23 + s][0]); return dAv(d * facing(f, s)); };

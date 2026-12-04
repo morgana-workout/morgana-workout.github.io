@@ -80,7 +80,7 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
 .wrap{max-width:1100px;margin:0 auto;padding:18px max(4vw,12px) 60px}
 </style>
 <header class="top">
-  <div class="brand"><i><svg class="ic" style="width:16px;height:16px"><use href="#i-film"/></svg></i><span>Video correzioni</span></div>
+  <div class="brand"><i><svg class="ic" style="width:16px;height:16px"><use href="#i-film"/></svg></i><span>Video correzioni</span><small id="verHdr" style="font-weight:400;color:var(--mut);font-size:11px"></small></div>
   <nav class="nav" id="nav">
     <button data-go="progetti" class="on"><svg class="ic"><use href="#i-film"/></svg><span>Progetti</span></button>
     <button data-go="libreria"><svg class="ic"><use href="#i-book"/></svg><span>Libreria</span></button>
@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.14"></script>
-<script src="pose.js?v=2026-12-04.14"></script>
+<script src="libreria.js?v=2026-12-04.15"></script>
+<script src="pose.js?v=2026-12-04.15"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.14';
+const APPV='2026-12-04.15';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -746,7 +746,7 @@ function sagomaCorretta(t,lm,OL,txt,sd){const body=bodySet(OL);const sr=cropFor(
  P.marks.push(mk({type:'skel',only:OL,lm:sm,color:'verde',pts:[],fz:fo.id}));POSE.cues(P.esercizio,{lm:sm},sd||0).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:txt,lib:true}));return fo}
 function poseLmAt(t){const F=P.pose;if(!F||!F.length)return null;const f=F.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return Math.abs(f.t-t)<0.15?(f.raw||f.lm):null}
 // interpreta le correzioni scritte da Morgana: collega ogni frase a una misura dell'esercizio, il resto diventa correzione visiva
-async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome:x.r.nome,errore:x.r.err,correzione:x.r.ok}));
+async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome:x.r.nome,errore:x.r.err,correzione:x.r.ok,altro:Object.values(x.r.errDir||{}).concat([x.r.errLow||'',x.r.errHigh||'',x.r.kw||'',x.r.kw||'']).join(' ')}));
  const parti=txt.split(/[;\n]+|\.\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);
  if(S.key){try{const R=await gemini([{text:`Sei l'assistente di Morgana, personal trainer. Esercizio: ${P.esercizio}. Morgana ha scritto le correzioni da mostrare alla cliente:
 «${txt}»
@@ -755,10 +755,10 @@ ${regole.map(r=>`- ${r.id}: ${r.nome} | ${r.errore} | ${r.correzione}`).join('\n
 ATTENZIONE: Morgana può scrivere l'errore della cliente (es. "gomiti che avanzano") oppure direttamente la correzione da fare (es. "gomiti bloccati ai fianchi"). Capisci quale dei due ha scritto: "errore" deve descrivere cosa sbaglia la cliente, "correzione" cosa deve fare. Se ha scritto solo la correzione, lascia "errore" vuoto quando corrisponde a una misura (lo rileva l'app), altrimenti scrivi l'errore opposto in modo semplice. Per ogni indicazione: se corrisponde a una misura, mettila in "regole" con il suo id; altrimenti in "altri". Riscrivi "errore" e "correzione" in italiano corretto, brevi (massimo 60 caratteri), seconda persona, senza abbreviazioni, mantenendo esattamente il significato di Morgana e le sue parole dove possibile. Se Morgana non scrive la correzione, scrivila tu in modo semplice e coerente con l'errore. Non aggiungere correzioni che Morgana non ha scritto.
 Rispondi solo con JSON: {"regole":[{"id":"","errore":"","correzione":""}],"altri":[{"errore":"","correzione":""}]}`}]);
   if(R&&(R.regole||R.altri))return{regole:(R.regole||[]).filter(r=>regole.some(q=>q.id===r.id)),altri:(R.altri||[]).filter(a=>a&&a.errore)}}catch(e){toast('Gemini non disponibile: collego le frasi da sola')}}
- const STOP=new Set(['alto','alta','basso','bassa','ripetizione','ripetizioni','meta','durante','lato','sinistro','destro','sinistra','destra','troppo','sempre','della','delle','dalla','nella','quando','molto','fino','verso','mentre','tutta','tutto']);const kw=t=>words(t).filter(w=>!STOP.has(w));
- const out={regole:[],altri:[]};parti.forEach(p=>{const W1=new Set(kw(p));let best=null,bs=0,bn=0;regole.forEach(r=>{const W2=new Set(kw(r.nome+' '+r.errore+' '+r.correzione));let n=0;W1.forEach(w=>{if(W2.has(w))n++});if(n>bn){bn=n;bs=n/(W1.size||1);best=r}});
+ const STOP=new Set(['alto','alta','basso','bassa','ripetizione','ripetizioni','meta','durante','lato','sinistro','destro','sinistra','destra','troppo','sempre','della','delle','dalla','nella','quando','molto','fino','verso','mentre','tutta','tutto']);const kw=t=>words(t).filter(w=>!STOP.has(w)).map(w=>w.length>4?w.replace(/[aeiou]+$/,''):w);
+ const out={regole:[],altri:[]};parti.forEach(p=>{const W1=new Set(kw(p));let best=null,bs=0,bn=0;regole.forEach(r=>{const W2=new Set(kw(r.nome+' '+r.errore+' '+r.correzione+' '+(r.altro||'')));let n=0;W1.forEach(w=>{if(W2.has(w))n++});if(n>bn){bn=n;bs=n/(W1.size||1);best=r}});
   const frase=p[0].toUpperCase()+p.slice(1);const isCorr=/\b(tieni|tienil|mantieni|bloccat|ferm|porta|spingi|scendi|sali|resta|controlla|stringi|apri|chiudi|allinea|dritt|in linea|vicin)/i.test(p)&&!/\b(non |troppo|che si|che va|che vanno|avanzano|si alza|si piega|cede|cedono|dondol)/i.test(p);
-  if(best&&bn>=1&&bs>=0.34)out.regole.push(isCorr?{id:best.id,errore:'',correzione:frase}:{id:best.id,errore:frase,correzione:best.correzione});else out.altri.push(isCorr?{errore:'Esecuzione da correggere',correzione:frase}:{errore:frase,correzione:''})});return out}
+  if(best&&bn>=1&&bs>=0.25)out.regole.push(isCorr?{id:best.id,errore:'',correzione:frase}:{id:best.id,errore:frase,correzione:best.correzione});else out.altri.push(isCorr?{errore:'Esecuzione da correggere',correzione:frase}:{errore:frase,correzione:''})});return out}
 async function manualVisual(items,frames,A,OL){let found=0;const keys=A.reps.length?[...new Set(A.reps.flatMap(r=>[r.start,Math.round((r.start+r.key)/2),r.key]))].slice(0,15):[0,Math.floor(frames.length/2)];
  let R=null;if(S.key){try{const parts=[{text:`Guarda questi fotogrammi di "${P.esercizio}". Morgana ha indicato questi errori della cliente:\n${items.map((it,i)=>`${i+1}. ${it.errore}`).join('\n')}\nPer ognuno indica il fotogramma in cui si vede meglio, la zona del corpo e, se esiste, un fotogramma in cui lo stesso punto è eseguito bene (stessa fase del movimento), altrimenti null. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"tempo_corretto":null,"punto":{"x":0.5,"y":0.5}}]} (tempi = tra quelli forniti, punto 0-1).`}];
   for(const i of keys){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}R=await gemini(parts)}catch(e){}}
@@ -828,7 +828,7 @@ async function exportPng(){if(unverified().length)return toast('Prima verifica t
 /* ---------- start ---------- */
 document.addEventListener('keydown',e=>{if(!document.querySelector('#v-editor.on')||/input|textarea|select/i.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();PL.playing?stopPlay():startPlay()}if(e.key==='ArrowLeft')seek(V.currentTime-1/30);if(e.key==='ArrowRight')seek(V.currentTime+1/30);if((e.key==='Backspace'||e.key==='Delete')&&SEL)delMark(SEL);if(e.key==='z'&&(e.metaKey||e.ctrlKey))undo();if(e.key==='Escape'){TEMP=null}});
 V.addEventListener('seeked',()=>{if(!PL.playing)draw()});
-(async()=>{await idbOpen();await loadLib();renderProjects();requestAnimationFrame(loop);checkUpdate()})();
+(async()=>{try{$('#verHdr').textContent='v'+APPV.split('.').pop()}catch(_){}await idbOpen();await loadLib();renderProjects();requestAnimationFrame(loop);checkUpdate()})();
 // controllo aggiornamenti: se online c'è una versione nuova, mostra il pulsante per aggiornare
 async function checkUpdate(){try{const r=await fetch('index.html?ts='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('updBtn')){const b=document.createElement('button');b.id='updBtn';b.className='btn pri';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:90;box-shadow:0 6px 20px rgba(13,52,143,.3)';b.textContent='Nuova versione disponibile · Aggiorna';b.onclick=()=>{location.href=location.pathname+'?v='+encodeURIComponent(m[1])};document.body.appendChild(b)}}catch(_){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
