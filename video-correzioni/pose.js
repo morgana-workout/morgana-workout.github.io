@@ -344,12 +344,29 @@ function guides(name, frames, A) {
     dline(sh, kn); arrow(h0, [h0[0], Math.min(h1[1], h0[1] - 0.04)], 'bacino su, glutei contratti', [h0[0] + 0.03, h0[1] - 0.02]); }
   return out.map(m => Object.assign({ color: 'verde' }, m)); }
 
+
+/* ---------- varianti dell'errore sul singolo soggetto (direzione reale dello sbaglio) ---------- */
+// verso in cui guarda la persona nella vista laterale: naso rispetto all'orecchio, altrimenti punta rispetto al tallone
+function facing(f, s) { const n = f.lm[0], e = f.lm[7 + s]; if (n && e && n[2] > 0.4 && e[2] > 0.4 && Math.abs(n[0] - e[0]) > 0.004) return Math.sign(n[0] - e[0]); const t = f.lm[31 + s], h = f.lm[29 + s]; return (t && h && Math.sign(t[0] - h[0])) || 1; }
+const dAv = v => v > 0 ? 'avanti' : 'indietro';
+function decorate(name, r) { if (r.dir) return r; const o = Object.assign({}, r);
+  if (/omero|Stabilità del gomito/.test(r.nome)) { o.dir = (f, c, f0) => { const s = c.s; const d = (f.lm[13 + s][0] - f.lm[11 + s][0]) - (f0.lm[13 + s][0] - f0.lm[11 + s][0]); return dAv(d * facing(f, s)); };
+    o.errDir = { avanti: 'Gomiti che vanno in avanti', indietro: 'Gomiti che vanno indietro' }; }
+  else if (r.id === 'busto' && r.fase === 'escursione') { o.dir = (f, c, f0) => { const s = c.s; const d = (f.lm[11 + s][0] - f.lm[23 + s][0]) - (f0.lm[11 + s][0] - f0.lm[23 + s][0]); return dAv(d * facing(f, s)); };
+    o.errDir = { avanti: 'Busto che va in avanti', indietro: 'Busto che va indietro, usi lo slancio' }; }
+  else if (r.id === 'tibia') { o.dir = (f, c) => { const s = c.s; return dAv((f.lm[25 + s][0] - f.lm[27 + s][0]) * facing(f, s)); };
+    o.errDir = { avanti: 'Ginocchio troppo avanti, oltre la caviglia', indietro: 'Ginocchio dietro la caviglia' }; }
+  if (r.id === 'blocco') { o.errLow = 'Spinta incompleta'; o.errHigh = 'Ginocchia bloccate in alto'; }
+  if (name === 'Dips alle parallele' && r.id === 'rom') { o.errLow = 'Scendi troppo in profondità'; o.errHigh = 'Discesa corta'; }
+  if (name === 'Hip thrust' && r.id === 'gin') { o.errLow = 'Piedi troppo vicini al bacino'; o.errHigh = 'Piedi troppo lontani dal bacino'; }
+  return o; }
+
 /* ---------- analisi ---------- */
 function rulesFor(name, c, over) {
   const def = R[name]; if (!def) return [];
   const list = def.regoleF ? def.regoleF(c) : def.regole;
   const o = (over && over[name]) || {};
-  return list.map(r => Object.assign({}, r, o[r.id] || {})).filter(r => r.on !== false);
+  return list.map(r => decorate(name, Object.assign({}, r, o[r.id] || {}))).filter(r => r.on !== false);
 }
 function analyze(name, frames, ar, over, vista) {
   AR = ar; const def = R[name]; if (!def || frames.length < 5) return null;
@@ -369,12 +386,13 @@ function analyze(name, frames, ar, over, vista) {
       if (r.fase === 'tutto') { const o = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0; let bi = -1, bv = NaN; for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (!isFinite(v)) continue; if (bi < 0 || o(v) > o(bv)) { bv = v; bi = i; } } return { v: bv, i: bi < 0 ? rep.key : bi, f0: frames[rep.start], nd: bi < 0 }; }
       const i = r.fase === 'partenza' ? rep.start : rep.key; return { v: r.misura(frames[i], c), i, f0: frames[rep.start] };
     });
-    per.forEach(p => { p.q = p.nd || !isFinite(p.v) ? 0 : q(p.i); });
+    per.forEach(p => { p.q = p.nd || !isFinite(p.v) ? 0 : q(p.i); p.side = p.v < r.min ? 'low' : p.v > r.max ? 'high' : null; try { p.dir = r.dir && p.q > 0 ? r.dir(frames[p.i], c, p.f0 || frames[p.i]) : null; } catch (e) { p.dir = null; } });
     const out = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0;
     const valid = per.map((p, k) => k).filter(k => per[k].q >= 0.5);
     let worst = valid[0] ?? 0, best = valid[0] ?? 0; valid.forEach(k => { if (out(per[k].v) > out(per[worst].v)) worst = k; if (out(per[k].v) < out(per[best].v)) best = k; });
     const ok = valid.length > 0;
-    return { r, per, worst, best, num: num && ok && per[worst].q >= 0.8, tol, incerta: !ok, fail: ok && out(per[worst].v) > tol, okRep: ok && out(per[best].v) === 0 ? best : null, dev: ok ? out(per[worst].v) : 0 };
+    const pw = per[worst] || {}; const errTxt = (pw.dir && r.errDir && r.errDir[pw.dir]) || (pw.side === 'low' && r.errLow) || (pw.side === 'high' && r.errHigh) || r.err;
+    return { r, errTxt, dir: pw.dir || pw.side || null, per, worst, best, num: num && ok && per[worst].q >= 0.8, tol, incerta: !ok, fail: ok && out(per[worst].v) > tol, okRep: ok && out(per[best].v) === 0 ? best : null, dev: ok ? out(per[worst].v) : 0 };
   });
   return { c, reps, res, def, vista: vista || def.vista };
 }

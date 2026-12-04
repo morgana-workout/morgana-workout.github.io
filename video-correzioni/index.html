@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.12"></script>
-<script src="pose.js?v=2026-12-04.12"></script>
+<script src="libreria.js?v=2026-12-04.13"></script>
+<script src="pose.js?v=2026-12-04.13"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.12';
+const APPV='2026-12-04.13';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -653,7 +653,7 @@ function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR
  <div class="row" style="margin-top:10px"><button class="btn" id="auMan" data-act="autoManual">${ico('spark')}Crea dalle mie indicazioni</button></div>
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
- (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
+ (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div>${r.errore?`<div class="small" style="color:#c2241b">Errore rilevato: ${esc(r.errore)}</div>`:''}<div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
 function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
 function uniqT(t){let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt=+(tt+0.001).toFixed(3);return tt}
 const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
@@ -663,7 +663,7 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
   aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER,P.vista||undefined);if(!A){toast('Analisi non riuscita');return}
   snap();clearAI();P.pose=frames;P.showSkel=false;P.showGuide=false;P.skelOnly=POSE.only(P.esercizio,frames,P.vista||undefined);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
-  P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
+  P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,errore:x.fail?x.errTxt:'',range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
   const RW=f=>f&&f.raw?{t:f.t,lm:f.raw}:f;
   const frase=D.frase||phrases(exFind(P.esercizio)).ric[0]||phrases(exFind(P.esercizio)).mov[0]||P.esercizio;
   P.guide=POSE.guides(P.esercizio,frames.map(f=>f.raw?{t:f.t,lm:f.raw}:f),A).map(g=>Object.assign(g,{small:g.type==='testo',pts:g.pts}));
@@ -673,7 +673,7 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
   else P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:frase,lib:true}));
   let fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3),altri=null;
   if(manual){aiStatus('Leggo le tue indicazioni…');const M=await interpretManual(manual,A);fails=[];
-   M.regole.forEach(it=>{const x=A.res.find(z=>z.r.id===it.id);if(!x||x.incerta||fails.some(z=>z.r.id===it.id))return;fails.push(Object.assign({},x,{r:Object.assign({},x.r,{err:it.errore||x.r.err,ok:it.correzione||x.r.ok})}))});altri=M.altri}
+   M.regole.forEach(it=>{const x=A.res.find(z=>z.r.id===it.id);if(!x||x.incerta||fails.some(z=>z.r.id===it.id))return;fails.push(Object.assign({},x,{errTxt:it.errore||x.errTxt,r:Object.assign({},x.r,{err:it.errore||x.r.err,ok:it.correzione||x.r.ok})}))});altri=M.altri}
   const ref=await get('ref:'+P.esercizio);
   for(const x of fails){const pw=x.per[x.worst],f=RW(frames[pw.i]),d=x.r.disegna(f,A.c,RW(pw.f0),x.r);
    const fe=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);
@@ -683,7 +683,7 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
    if(d.cerchio)P.marks.push(mk({type:'cerchio',pts:[d.cerchio,[d.cerchio[0]+0.06*Math.min(W,H)/W,d.cerchio[1]]],color:'rosso',fz:fe.id}));
    if(x.num){P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: circa ${POSE.fmtV(x.r,pw.v)}`,slot:0,color:'rosso',pts:[[0.08,0.14]],fz:fe.id}));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:1,color:'verde',pts:[[0.08,0.19]],fz:fe.id}))}
    POSE.fixArrows(f,A.c,d.fix).concat(POSE.cues(P.esercizio,f,A.c.s)).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fe.id})));
-   P.captions.push(mk({fz:fe.id,text:x.r.err,lib:true}));
+   P.captions.push(mk({fz:fe.id,text:x.errTxt||x.r.err,lib:true}));
    // CORRETTO: mai sopra il fotogramma sbagliato della cliente
    if(x.okRep!=null){const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'video'});const pg=x.per[x.okRep],fg=RW(frames[pg.i]),dg=x.r.disegna(fg,A.c,RW(pg.f0),x.r);fo.srcT=fg.t;P.freezes.push(fo);
     P.marks.push(mk({type:'skel',only:OL,lm:fg.lm,color:'verde',thin:true,pts:[],fz:fo.id}));(dg.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));dg.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'verde',fz:fo.id})));
@@ -691,8 +691,8 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
    else if(ref){const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'img',img:ref});P.freezes.push(fo);P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}))}
    else if(d.fix){sagomaCorretta(f.t+0.001,POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1),OL,x.r.ok,A.c.s)}
    // confronto animato a fine video
-   {const SQ=POSE_SEQ.build(frames,A,x);if(SQ)confrontoAnim(SQ,OL,x.r.err,x.r.ok);
-    else{const okF=x.okRep!=null?RW(frames[x.per[x.okRep].i]):null;const lmB=okF?okF.lm:(d.fix?POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1):null);if(lmB)confronto(f.lm,f.t,lmB,okF?okF.t:f.t,x.r.ok,OL,x.r.err)}}}
+   {const SQ=POSE_SEQ.build(frames,A,x);if(SQ)confrontoAnim(SQ,OL,x.errTxt||x.r.err,x.r.ok);
+    else{const okF=x.okRep!=null?RW(frames[x.per[x.okRep].i]):null;const lmB=okF?okF.lm:(d.fix?POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1):null);if(lmB)confronto(f.lm,f.t,lmB,okF?okF.t:f.t,x.r.ok,OL,x.errTxt||x.r.err)}}}
   if(!manual&&!fails.length&&A.reps.length){const f=RW(frames[A.reps[0].key]);const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
   P.auto.visive='';
   if(manual){if(altri&&altri.length){aiStatus('Cerco nel video le altre correzioni…');P.auto.visive=await manualVisual(altri,frames,A,OL)}P.auto.manuale=manual}
