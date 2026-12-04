@@ -33,7 +33,7 @@ async function track(video, seek, a, b, onProgress) {
     if (lm) out.push({ t: +t.toFixed(3), lm });
     onProgress && onProgress(`Seguo le articolazioni… ${Math.round(i / n * 100)}%`);
   }
-  return out;
+  return mock ? out : smoothFrames(out);
 }
 
 /* ---------- geometria ---------- */
@@ -261,10 +261,20 @@ T('Push down / French press', 'Laterale', ctxVis, SG.elb, 'max', [gOmero({ err: 
 
 ['Affondo bulgaro (split squat bulgaro)', 'Affondi (avanti / camminata)', 'Affondo posteriore senza peso', 'Split squat', 'Step up', 'RDL B-stance / monopodalico'].forEach(n => { if (R[n]) R[n].gambe = true; });
 // punti da disegnare: nelle viste laterali solo il lato verso la telecamera
-function only(name, frames) { const d = R[name]; if (!d || d.vista !== 'Laterale' || !frames.length) return null;
-  const v = s => frames.reduce((a, f) => a + vis(f, s), 0);
-  const s = v(0) >= v(1) ? 0 : 1; const set = [0, 11, 13, 15, 23, 25, 27, 29, 31].map(i => i ? i + s : 0);
-  if (d.gambe) [23, 25, 27, 29, 31].forEach(i => set.push(i + 1 - s)); return set; }
+// punti da disegnare: solo quelli utili alle misure dell'esercizio (+ busto), e nelle viste laterali solo il lato verso il telefono
+function only(name, frames) { const d = R[name]; if (!d || !frames.length) return null;
+  const mid = frames[Math.floor(frames.length / 2)]; let c; try { c = d.ctx(frames); } catch (e) { c = { s: 0 }; }
+  const rules = rulesFor(name, c, {}); REC = new Set(); rules.forEach(r => { try { r.fase === 'speciale' ? r.calcola(frames, { start: 0, key: frames.length - 1, end: frames.length - 1 }, c) : r.misura(mid, c); } catch (e) {} }); const used = [...REC]; REC = null;
+  let set;
+  if (!used.length) set = null;
+  else { set = new Set(used.filter(i => i >= 11)); [11, 12, 23, 24].forEach(i => set.add(i));
+    if (used.some(i => i >= 25)) { [25, 26, 27, 28].forEach(i => set.add(i)); if (Object.keys(CUE).some(k => CUE[k].includes(name))) [29, 30, 31, 32].forEach(i => set.add(i)); } }
+  if (d.vista === 'Laterale') { const v = s => frames.reduce((a, f) => a + vis(f, s), 0); const s = v(0) >= v(1) ? 0 : 1;
+    const side = new Set([11, 13, 15, 23, 25, 27, 29, 31].map(i => i + s)); if (d.gambe) [23, 25, 27, 29, 31].forEach(i => side.add(i + 1 - s));
+    set = set ? new Set([...set].filter(i => side.has(i))) : side; }
+  if (!set) return null; const keep = [...set].filter(i => SK.some(([a, b]) => (a === i && set.has(b)) || (b === i && set.has(a)))); return keep; }
+// riduce il tremolio dei punti (media mobile pesata sulla visibilità)
+function smoothFrames(fr, w = 2) { return fr.map((f, i) => ({ t: f.t, lm: f.lm.map((p, j) => { let x = 0, y = 0, n = 0; for (let k = Math.max(0, i - w); k <= Math.min(fr.length - 1, i + w); k++) { const q = fr[k].lm[j]; const wt = (q[2] || 0.1) * (w + 1 - Math.abs(k - i)); x += q[0] * wt; y += q[1] * wt; n += wt; } return [+(x / n).toFixed(4), +(y / n).toFixed(4), p[2], p[3]]; }) })); }
 
 
 // spostamento del peso sui piedi e orientamento del bacino (frecce verdi), dalle frasi della libreria
