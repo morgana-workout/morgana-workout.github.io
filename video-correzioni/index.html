@@ -256,7 +256,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const fmt=t=>{t=Math.max(0,+t||0);const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(2).padStart(5,'0')};
 const ico=(n,st='')=>`<svg class="ic" ${st}><use href="#i-${n}"/></svg>`;
 const COL={rosso:'#ff3b30',verde:'#22c55e',bianco:'#ffffff',giallo:'#ffd60a',azzurro:'#38bdf8'};
-const KIND={errore:{c:'#ff3b30',t:'Errore'},corretto:{c:'#22c55e',t:'Corretto'}};
+const KIND={errore:{c:'#ff3b30',t:'Errore'},corretto:{c:'#22c55e',t:'Corretto'},guida:{c:'#38bdf8',t:'Come si fa'}};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- storage ---------- */
@@ -399,7 +399,7 @@ function drawMark(c,m,Wd,Hd,o={}){const s=Math.min(Wd,Hd),lw=Math.max(2,s*0.009)
  case'arco':{if(p.length===2)ln(p[0],p[1]);if(p.length>=3){const cx2=2*p[1][0]-(p[0][0]+p[2][0])/2,cy2=2*p[1][1]-(p[0][1]+p[2][1])/2;c.setLineDash([lw*2.6,lw*2.2]);c.beginPath();c.moveTo(p[0][0],p[0][1]);c.quadraticCurveTo(cx2,cy2,p[2][0],p[2][1]);c.stroke();c.setLineDash([]);c.shadowBlur=0;head(c,[cx2,cy2],p[2],lw*4.2)}break}
  case'skel':{const lm=m.lm||[];const ok=m.only?new Set(m.only):null;c.lineWidth=lw*(m.thin?0.75:1.1);if(m.faded)c.globalAlpha=.42;POSE.SK.concat(ok?[[23,24]]:[]).forEach(([a,b])=>{const A=lm[a],B=lm[b];if(!A||!B||A[2]<.3||B[2]<.3)return;if(ok&&(!ok.has(a)||!ok.has(b)))return;ln([A[0]*Wd,A[1]*Hd],[B[0]*Wd,B[1]*Hd])});if(!m.faded){c.shadowBlur=0;lm.forEach((q,i)=>{if(i<11||i>28||q[2]<.3||(i>16&&i<23)||(ok&&!ok.has(i)))return;c.beginPath();c.arc(q[0]*Wd,q[1]*Hd,lw*1.15,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=col;c.lineWidth=lw*.6;c.stroke()})}break}
  case'box':{const fs=Wd*0.04;c.font=`400 ${fs}px Inter,system-ui`;const tw=c.measureText(m.text||'').width;const x=Wd*0.05,y=Hd*(0.115+(m.slot||0)*0.06);c.shadowBlur=0;c.fillStyle='rgba(11,18,32,.74)';c.beginPath();c.roundRect?c.roundRect(x,y,tw+fs*2.1,fs*1.75,fs*.45):c.rect(x,y,tw+fs*2.1,fs*1.75);c.fill();c.fillStyle=col;c.beginPath();c.arc(x+fs*.8,y+fs*.875,fs*.28,0,7);c.fill();c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';c.fillText(m.text||'',x+fs*1.4,y+fs*.9);break}
- case'testo':{const fs=s*0.05;c.font=`500 ${fs}px Inter,system-ui`;c.textBaseline='middle';c.fillText(m.text||'',p[0][0],p[0][1]);break}}
+ case'testo':{const fs=s*(m.small?0.034:0.05);if(m.small)c.font=`600 ${fs}px Inter,system-ui`;c.font=`500 ${fs}px Inter,system-ui`;c.textBaseline='middle';{const tw=c.measureText(m.text||'').width,mg=Wd*0.03;c.textAlign='left';c.fillText(m.text||'',Math.max(mg,Math.min(p[0][0],Wd-tw-mg)),p[0][1])}break}}
  c.setLineDash([]);c.shadowBlur=0;
  if(o.draft&&p.length&&m.type!=='skel'&&m.type!=='box'){c.fillStyle='#38bdf8';c.beginPath();c.arc(p[0][0]+lw*4,p[0][1]-lw*4,lw*2.6,0,7);c.fill();c.fillStyle='#fff';c.font=`700 ${lw*3.4}px Inter`;c.textAlign='center';c.textBaseline='middle';c.fillText('?',p[0][0]+lw*4,p[0][1]-lw*4)}
  if(o.sel&&p.length&&m.type!=='box'){c.fillStyle='#fff';c.strokeStyle='#1a4fd6';c.lineWidth=2;p.forEach(q=>{c.beginPath();c.arc(q[0],q[1],Math.max(7,s*0.014),0,7);c.fill();c.stroke()})}
@@ -408,12 +408,13 @@ function wrapLines(c,text,maxW){const out=[];String(text).split('\n').forEach(pa
 function drawCaptions(c,list,Wd,Hd,size,y){if(!list.length)return;const fs=Wd*size/100;c.save();c.font=`400 ${fs}px Inter,system-ui`;c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle='#fff';c.shadowColor='rgba(0,0,0,.75)';c.shadowBlur=fs*.35;c.shadowOffsetY=fs*.04;
  let lines=[];list.forEach(cp=>lines=lines.concat(wrapLines(c,cp.text,Wd*.86)));const lh=fs*1.25;let yy=Hd*y/100-(lines.length-1)*lh;lines.forEach(l=>{c.fillText(l,Wd/2,yy);yy+=lh});c.restore()}
 function drawFzFrame(c,f,Wd,Hd){const k=KIND[f.kind]||KIND.errore;const s=Math.min(Wd,Hd);c.save();c.strokeStyle=k.c;c.lineWidth=s*0.014;c.strokeRect(c.lineWidth/2,c.lineWidth/2,Wd-c.lineWidth,Hd-c.lineWidth);
- const fs=Wd*0.05;c.font=`600 ${fs}px Inter,system-ui`;c.textBaseline='middle';const label=k.t.toUpperCase();const tw=c.measureText(label).width;const x0=Wd/2-(tw+fs*1.3)/2,y0=Hd*0.075;c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=fs*.3;c.fillStyle=k.c;c.fillText(label,x0+fs*1.3,y0);
- drawMark(c,{type:f.kind==='errore'?'x':'spunta',pts:[[(x0+fs*.45)/Wd,y0/Hd],[(x0+fs*.45+fs*.5)/Wd,y0/Hd]],color:k.c},Wd,Hd);c.restore()}
+ const fs=Wd*0.05;c.font=`600 ${fs}px Inter,system-ui`;c.textBaseline='middle';const label=k.t.toUpperCase();const tw=c.measureText(label).width;const x0=Wd/2-(tw+(f.kind==='guida'?0:fs*1.3))/2-(f.kind==='guida'?fs*1.3:0),y0=Hd*0.075;c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=fs*.3;c.fillStyle=k.c;c.fillText(label,x0+fs*1.3,y0);
+ if(f.kind!=='guida')drawMark(c,{type:f.kind==='errore'?'x':'spunta',pts:[[(x0+fs*.45)/Wd,y0/Hd],[(x0+fs*.45+fs*.5)/Wd,y0/Hd]],color:k.c},Wd,Hd);c.restore()}
 function poseAt(t){const F=P.pose;if(!F||!F.length)return null;let lo=0,hi=F.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(F[m].t<t)lo=m;else hi=m}const f=Math.abs(F[lo].t-t)<Math.abs(F[hi].t-t)?F[lo]:F[hi];return Math.abs(f.t-t)<0.2?f:null}
 function renderScene(c,Wd,Hd,ctx){const {fz,t,preview}=ctx;
  if(fz){drawFzFrame(c,fz,Wd,Hd)}
- else if(P.showSkel&&P.pose&&t>=P.trim.a&&t<=P.trim.b){const f=poseAt(t);if(f)drawMark(c,{type:'skel',lm:f.lm,only:P.skelOnly,color:'azzurro',thin:true,pts:[]},Wd,Hd)}
+ else if(P.showGuide&&P.guide&&t>=P.trim.a&&t<=P.trim.b){c.save();c.globalAlpha=.6;P.guide.forEach(g=>drawMark(c,g,Wd,Hd));c.restore()}
+ if(!fz&&P.showSkel&&P.pose&&t>=P.trim.a&&t<=P.trim.b){const f=poseAt(t);if(f)drawMark(c,{type:'skel',lm:f.lm,only:P.skelOnly,color:'azzurro',thin:true,pts:[]},Wd,Hd)}
  const ms=P.marks.filter(m=>fz?m.fz===fz.id:(!m.fz&&t>=m.start-0.001&&t<=m.end));
  ms.forEach(m=>drawMark(c,m,Wd,Hd,{sel:preview&&m.id===SEL,draft:preview&&m.ai&&!m.ok}));
  const cs=P.captions.filter(x=>fz?x.fz===fz.id:(!x.fz&&t>=x.start-0.001&&t<=x.end));if(!ctx.noCap)drawCaptions(c,cs,Wd,Hd,P.cap||S.cap,P.capY||S.capY)}
@@ -509,7 +510,7 @@ function renderPanel(){if(!P)return;renderTabs();const el=$('#panel');const inFz
   el.innerHTML=`<div class="card"><p class="small mut" style="margin-top:0">Il video si ferma su questo fotogramma per qualche secondo con bordo e scritta ERRORE (rosso) o CORRETTO (verde). Per la versione corretta puoi usare una ripetizione fatta bene, la tua foto di riferimento o un'immagine.</p><div class="row"><button class="btn pri" data-act="fzErr">${ico('plus')}Stop errore qui</button><button class="btn" data-act="fzOk">${ico('plus')}Stop corretto qui</button></div></div>`+
   (list.length?list.map(f=>`<div class="item"><div class="hd"><span class="badge ${f.kind==='errore'?'err':'ok'}">${KIND[f.kind].t}</span><b>a ${fmt(f.t)}</b>${aiBadge(f)}</div>
   <div class="row small"><span class="mut">Durata</span><input type="number" step="0.5" min="0.5" max="10" data-ff="d" data-id="${f.id}" value="${f.d}" style="width:84px;min-height:36px"><span class="mut">s</span>
-  <select data-ff="kind" data-id="${f.id}" style="width:auto;min-height:36px"><option value="errore" ${f.kind==='errore'?'selected':''}>Errore</option><option value="corretto" ${f.kind==='corretto'?'selected':''}>Corretto</option></select></div>
+  <select data-ff="kind" data-id="${f.id}" style="width:auto;min-height:36px"><option value="errore" ${f.kind==='errore'?'selected':''}>Errore</option><option value="corretto" ${f.kind==='corretto'?'selected':''}>Corretto</option><option value="guida" ${f.kind==='guida'?'selected':''}>Come si fa</option></select></div>
   <div class="small mut">Immagine: ${f.src==='img'?'foto/immagine caricata':'fotogramma a '+fmt(f.srcT??f.t)} · ${P.marks.filter(m=>m.fz===f.id).length} segni · ${P.captions.filter(c=>c.fz===f.id).length} scritte</div>
   <div class="row">${okBtn(f)}<button class="btn sm pri" data-act="fzOpen" data-id="${f.id}">${ico('eye')}Apri e disegna</button><button class="btn sm" data-act="fzFrame" data-id="${f.id}" title="Usa il fotogramma attuale come immagine">Usa fotogramma attuale</button>${f.kind==='corretto'?`<button class="btn sm" data-act="fzRef" data-id="${f.id}">${ico('image')}Foto riferimento</button><label class="btn sm" for="fzUp-${f.id}">${ico('image')}Carica</label><input type="file" accept="image/*" hidden id="fzUp-${f.id}" data-up="${f.id}">`:''}<button class="btn sm ghost" data-act="fzDel" data-id="${f.id}">${ico('trash')}</button></div></div>`).join(''):'<p class="mut small">Nessuno stop immagine.</p>')}
  else if(TAB==='ai')renderAI(el);
@@ -540,6 +541,7 @@ $('#panel').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(a==='analizza'){analizza();return}
  if(a==='auto'){P.esercizio=($('#auEx')||{}).value?.trim()||P.esercizio;if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');return}autoGenera();return}
  if(a==='skel'){P.showSkel=!P.showSkel;save();renderPanel();return}
+ if(a==='guide'){P.showGuide=!P.showGuide;save();renderPanel();return}
  if(a==='setEx'){P.esercizio=$('#aiEx').value.trim();if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');P.esercizio='';return}P.vista=$('#aiV').value;save();renderEditor();toast('Salvato');return}
  if(a==='useAiEx'){P.esercizio=P.ai.esercizio;save();renderEditor();return}
  if(a==='addDubbio'){const d=P.ai.dubbi[+b.dataset.i];if(d){applyError(d,true);P.ai.dubbi.splice(+b.dataset.i,1);save();renderTL();renderPanel()}return}
@@ -629,7 +631,7 @@ function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR
  return `<div class="card"><h3 style="font-size:16px">${ico('spark','style="vertical-align:-3px"')} Video automatico</h3><p class="small mut">L'app segue spalle, gomiti, anche, ginocchia e caviglie a ogni fotogramma, misura ogni ripetizione, la confronta con i tuoi range e monta da sola stop ERRORE e CORRETTO con linee, figura corretta e valori. Gira sul telefono: gratis e il video non esce dal dispositivo.</p>
  <label class="f">Esercizio</label><select id="auEx">${opts.map(n=>`<option ${n===P.esercizio?'selected':''}>${esc(n)}</option>`).join('')}${P.esercizio&&!D?`<option selected value="${esc(P.esercizio)}">${esc(P.esercizio)} (senza regole automatiche)</option>`:''}</select>
  ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo. ${nR?nR+' misure automatiche (modificabili in Libreria)':'Nessuna misura automatica: per questo esercizio controlla Gemini'} + controllo visivo Gemini sugli errori della tua libreria${S.key?'':' (serve la chiave in Impostazioni)'}.</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
- <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}</div>
+ <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
  (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.visive?`<p class="small mut" style="margin:10px 0 0">Controllo visivo Gemini: ${esc(AU.visive)}</p>`:''}</div>`:'')}
 function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
@@ -642,7 +644,12 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
   snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
   P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
-  P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:D.frase||phrases(exFind(P.esercizio)).ric[0]||phrases(exFind(P.esercizio)).mov[0]||P.esercizio,lib:true}));
+  const frase=D.frase||phrases(exFind(P.esercizio)).ric[0]||phrases(exFind(P.esercizio)).mov[0]||P.esercizio;
+  P.guide=POSE.guides(P.esercizio,frames,A).map(g=>Object.assign(g,{small:g.type==='testo',pts:g.pts}));
+  if(A.reps.length){const f0=frames[A.reps[0].start];const fg=mk({t:uniqT(Math.max(P.trim.a,f0.t-0.002)),srcT:f0.t,d:Math.max(S.fz,3),kind:'guida',src:'video'});P.freezes.push(fg);
+   P.marks.push(mk({type:'skel',only:OL,lm:f0.lm,color:'azzurro',thin:true,pts:[],fz:fg.id}));P.guide.forEach(g=>P.marks.push(mk(Object.assign({},g,{fz:fg.id}))));
+   POSE.cues(P.esercizio,f0,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fg.id})));P.captions.push(mk({fz:fg.id,text:frase,lib:true}))}
+  else P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:frase,lib:true}));
   const fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3);
   const ref=await get('ref:'+P.esercizio);
   for(const x of fails){const pw=x.per[x.worst],f=frames[pw.i],d=x.r.disegna(f,A.c,pw.f0);

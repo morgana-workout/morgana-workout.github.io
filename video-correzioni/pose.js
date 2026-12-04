@@ -285,7 +285,7 @@ const BAC = { indietro: ['RDL (stacco rumeno)', 'RDL B-stance / monopodalico', '
 function cues(name, f, s) { const out = []; const lm = f.lm; const hl = lm[29 + s], tp = lm[31 + s], hp = lm[23 + s]; if (!hl || !tp) return out;
   const back = Math.sign(hl[0] - tp[0]) || 1, footLen = Math.hypot((tp[0] - hl[0]) * AR, tp[1] - hl[1]) || 0.05, up = footLen * 0.9;
   const tipo = Object.keys(CUE).find(k => CUE[k].includes(name));
-  if (tipo === 'punta') out.push([[hl[0], hl[1] - up * .35], [hl[0] + (tp[0] - hl[0]) * .7, tp[1] - up * .35]]);
+  if (tipo === 'punta') { const fx = hl[0] + (tp[0] - hl[0]) * .78, fy = hl[1] + (tp[1] - hl[1]) * .78; out.push([[fx, fy - up * 1.25], [fx, fy - up * .2]]); out.push([[hl[0], hl[1] - up * .3], [tp[0], tp[1] - up * .3]]); }
   if (tipo === 'tallone') out.push([[hl[0], hl[1] - up * 1.1], [hl[0], hl[1] - up * .15]]);
   if (tipo === 'piede') { out.push([[hl[0], hl[1] - up * 1.1], [hl[0], hl[1] - up * .15]]); out.push([[tp[0], tp[1] - up * 1.1], [tp[0], tp[1] - up * .15]]); }
   const b = Object.keys(BAC).find(k => BAC[k].includes(name)); const L = footLen * 1.3;
@@ -294,6 +294,48 @@ function cues(name, f, s) { const out = []; const lm = f.lm; const hl = lm[29 + 
 function fixArrows(f, c, fix) { const out = []; if (!fix) return out; const sd = fix._s != null ? fix._s : c.s;
   for (const k in fix) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; const a = f.lm[i], b = fix[k]; if (Math.hypot((b[0] - a[0]) * AR, b[1] - a[1]) > 0.025) out.push([[a[0], a[1]], [a[0] + (b[0] - a[0]) * .85, a[1] + (b[1] - a[1]) * .85]]); }
   return out; }
+
+
+/* ---------- linee guida del movimento corretto (stop "COME SI FA") ---------- */
+const GROUP = {
+  lat: ['Lat machine presa larga', 'Lat machine presa neutra / triangolo', 'Trazioni (anche assistite)', 'Lat singola al cavo alto'],
+  alzate: ['Alzate laterali', 'Alzate laterali su panca inclinata'], press: ['Shoulder press (lento avanti)'],
+  row: ['Pulley basso (cavo)', 'Rematore con manubrio', 'Rematore con petto in appoggio', 'Face pull'],
+  curl: ['Curl bicipiti (manubri/bilanciere/cavo)', 'Bayesian curl', 'Curl su panca inclinata', 'Curl bicipiti con braccio in appoggio', 'Curl a martello'],
+  push: ['Push down / French press'], pull: ['Pullover (cavo / manubrio)'],
+  hinge: ['RDL (stacco rumeno)', 'RDL B-stance / monopodalico', 'Good morning', 'Kettlebell swing'],
+  squat: ['Squat (bilanciere o multipower)', 'Squat assistito (TRX / box squat)', 'Goblet squat (anche con talloni rialzati)', 'Sumo squat con manubrio', 'Squat to press'],
+  lunge: ['Affondo bulgaro (split squat bulgaro)', 'Affondi (avanti / camminata)', 'Affondo posteriore senza peso', 'Split squat', 'Step up'],
+  thrust: ['Hip thrust', 'Ponte glutei / glute bridge'] };
+function guides(name, frames, A) {
+  const g = Object.keys(GROUP).find(k => GROUP[k].includes(name)); if (!g || !A || !A.reps.length) return [];
+  const rep = A.reps[0], fs = frames[rep.start], fk = frames[rep.key], c = A.c, out = [];
+  const q = (f, n, s) => { const i = Array.isArray(I[n]) ? I[n][s] : I[n]; const p = f.lm[i]; return [p[0], p[1]]; };
+  const W = AR; // x normalizzate -> pixel relativi
+  const arc = (a, b, bulge, txt, at) => { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; const d = [b[0] - a[0], b[1] - a[1]]; const nx = -d[1] / W, ny = d[0] * W; const L = Math.hypot(nx * W, ny) || 1; out.push({ type: 'arco', pts: [a, [m[0] + nx / L * bulge / W, m[1] + ny / L * bulge], b] }); if (txt) out.push({ type: 'testo', pts: [at || m], text: txt }); };
+  const arrow = (a, b, txt, at) => { out.push({ type: 'freccia', pts: [a, b] }); if (txt) out.push({ type: 'testo', pts: [at || [(a[0] + b[0]) / 2 + 0.02, (a[1] + b[1]) / 2]], text: txt }); };
+  const dline = (a, b) => out.push({ type: 'tratteggio', pts: [a, b] });
+  const sides = (A.def.vista === 'Laterale') ? [c.s] : [0, 1];
+  const torso = Math.hypot((q(fs, 'spalla', c.s)[0] - q(fs, 'anca', c.s)[0]) * W, q(fs, 'spalla', c.s)[1] - q(fs, 'anca', c.s)[1]) || 0.25;
+  if (g === 'lat') { sides.forEach((s, k) => { const e = q(fs, 'gomito', s), sh = q(fs, 'spalla', s), h = q(fs, 'anca', s); const t = [h[0] + (e[0] - h[0]) * .3, sh[1] + (h[1] - sh[1]) * .6]; const out1 = Math.sign(e[0] - (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2) || 1; arc(e, t, out1 < 0 ? 0.03 : -0.03, k ? null : 'gomiti ai fianchi', [Math.min(e[0], t[0]) - 0.02, (e[1] + t[1]) / 2]); });
+    const m = [(q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2, (q(fs, 'spalla', 0)[1] + q(fs, 'spalla', 1)[1]) / 2 + torso * .25]; arrow([m[0], m[1] + torso * .2], [m[0], m[1] - torso * .05], 'petto alto', [m[0] + 0.03, m[1] + torso * .05]); }
+  if (g === 'alzate') { sides.forEach((s, k) => { const w = q(fs, 'polso', s), sh = q(fs, 'spalla', s), e = q(fs, 'gomito', s); const arm = Math.hypot((w[0] - sh[0]) * W, w[1] - sh[1]); const dir = Math.sign(w[0] - (sides.length > 1 ? (q(fs, 'spalla', 0)[0] + q(fs, 'spalla', 1)[0]) / 2 : q(fs, 'anca', s)[0])) || (s ? -1 : 1); const t = [sh[0] + dir * arm / W, sh[1]]; arc(w, t, 0.05 * (dir > 0 ? 1 : -1), k ? null : 'arco, gomito disteso', [w[0] + dir * 0.02, w[1] - 0.05]); dline([sh[0] - dir * 0.03, sh[1]], [t[0] + dir * 0.02, sh[1]]); });
+    out.push({ type: 'testo', pts: [[0.06, q(fs, 'spalla', 0)[1] - 0.03]], text: "fino all'altezza della spalla" }); }
+  if (g === 'press') sides.forEach((s, k) => { const w = q(fs, 'polso', s); arrow(w, [w[0], w[1] - torso * .9], k ? null : 'spingi in verticale'); });
+  if (g === 'row') { const w = q(fs, 'polso', c.s), sh = q(fs, 'spalla', c.s), e = q(fs, 'gomito', c.s); const dir = Math.sign(sh[0] - w[0]) || 1; arrow(e, [sh[0] + dir * 0.03, e[1] + torso * .15], 'gomiti indietro lungo il busto'); }
+  if (g === 'curl') { const e = q(fs, 'gomito', c.s), w = q(fs, 'polso', c.s), sh = q(fs, 'spalla', c.s); out.push({ type: 'cerchio', pts: [e, [e[0] + 0.035, e[1]]] }); out.push({ type: 'testo', pts: [[e[0] + 0.05, e[1] + 0.01]], text: 'gomito fermo' }); const fw = Math.sign(w[0] - sh[0]) || 1; arc(w, [sh[0] + fw * 0.05, sh[1] + torso * .1], fw * 0.06); }
+  if (g === 'push') { const e = q(fs, 'gomito', c.s), w = q(fs, 'polso', c.s); const L = Math.hypot((w[0] - e[0]) * W, w[1] - e[1]); out.push({ type: 'cerchio', pts: [e, [e[0] + 0.035, e[1]]] }); out.push({ type: 'testo', pts: [[e[0] + 0.05, e[1] + 0.01]], text: 'gomito fermo' }); arrow(w, [e[0], e[1] + L], 'distendi fino in fondo', [e[0] + 0.04, e[1] + L * .7]); }
+  if (g === 'pull') { const w = q(fs, 'polso', c.s), h = q(fs, 'anca', c.s), sh = q(fs, 'spalla', c.s); const fw = Math.sign(w[0] - h[0]) || 1; arc(w, [h[0] + fw * 0.05, h[1] - torso * .1], fw * 0.07, "braccia tese, mira all'ombelico", [h[0] + fw * 0.06, h[1] - torso * .3]); }
+  if (g === 'hinge') { const w = q(fs, 'polso', c.s), h = q(fs, 'anca', c.s), a = q(fs, 'caviglia', c.s), hl = q(fs, 'tallone', c.s), tp = q(fs, 'punta', c.s); const back = Math.sign(hl[0] - tp[0]) || 1;
+    arrow([w[0], w[1] + 0.02], [w[0], a[1] - 0.04], 'manubri vicini alle gambe', [w[0] + 0.03, (w[1] + a[1]) / 2]); arrow(h, [h[0] + back * 0.13, h[1]], 'bacino indietro', [h[0] + back * 0.13 - (back > 0 ? 0 : 0.2), h[1] - 0.03]); }
+  if (g === 'squat') { const h = q(fs, 'anca', c.s), hk = q(fk, 'anca', c.s), a = q(fs, 'caviglia', c.s), tp = q(fs, 'punta', c.s), sh = q(fs, 'spalla', c.s); const mf = [(a[0] + tp[0]) / 2, a[1]];
+    dline([mf[0], a[1]], [mf[0], sh[1] - 0.02]); arrow(h, [hk[0], hk[1]], 'anche indietro e in basso', [Math.min(h[0], hk[0]) - 0.02, (h[1] + hk[1]) / 2 - 0.03]); }
+  if (g === 'lunge') { const h = q(fs, 'anca', c.s), hk = q(fk, 'anca', c.s), a = q(fk, 'caviglia', c.s), k = q(fk, 'ginocchio', c.s);
+    dline([a[0], a[1]], [a[0], k[1] - 0.04]); out.push({ type: 'testo', pts: [[a[0] + 0.03, k[1]]], text: 'ginocchio sopra la caviglia' });
+    arrow(h, [h[0], hk[1]], name === 'Step up' ? 'sali con la gamba sul box' : 'scendi in verticale', [h[0] + 0.03, (h[1] + hk[1]) / 2]); }
+  if (g === 'thrust') { const top = frames[rep.key], sh = q(top, 'spalla', c.s), kn = q(top, 'ginocchio', c.s), h0 = q(frames[rep.start], 'anca', c.s), h1 = q(top, 'anca', c.s);
+    dline(sh, kn); arrow(h0, [h0[0], Math.min(h1[1], h0[1] - 0.04)], 'bacino su, glutei contratti', [h0[0] + 0.03, h0[1] - 0.02]); }
+  return out.map(m => Object.assign({ color: 'verde' }, m)); }
 
 /* ---------- analisi ---------- */
 function rulesFor(name, c, over) {
@@ -333,5 +375,5 @@ function fmtV(r, v) { if (r.u === '°') return Math.round(v) + '°'; return Math
 function rangeTxt(r) { const lo = r.min <= -90 ? null : r.min, hi = r.max >= 180 ? null : r.max; if (lo == null) return 'max ' + hi + r.u; if (hi == null) return 'almeno ' + lo + r.u; return lo + '–' + hi + r.u; }
 const SK = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 31], [24, 26], [26, 28], [28, 32]];
 function fixedPose(f, c, fix) { const lm = f.lm.map(p => p.slice()); const sd = fix && fix._s != null ? fix._s : c.s; for (const k in fix || {}) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; lm[i] = [fix[k][0], fix[k][1], 1]; } return lm; }
-return { cues, fixArrows, only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
+return { guides, cues, fixArrows, only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
 })();
