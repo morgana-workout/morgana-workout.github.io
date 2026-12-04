@@ -180,7 +180,7 @@ R['Curl bicipiti (manubri/bilanciere/cavo)'] = {
   vista: 'Laterale', frase: 'Gomiti fermi ai fianchi, cavo verticale',
   ctx: fr => ({ s: vis(fr[0], 0) >= vis(fr[0], 1) ? 0 : 1 }), segnale: (f, c) => ang(P(f, 'spalla', c.s), P(f, 'gomito', c.s), P(f, 'polso', c.s)), chiave: 'min',
   regole: [
-    { id: 'gom', nome: 'Stabilità del gomito (escursione omero dal verticale)', err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi', fase: 'escursione', min: 0, max: 15, u: '°',
+    { id: 'gom', nome: 'Stabilità del gomito (escursione omero dal verticale)', err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi', fase: 'escursione', min: 0, max: 8, u: '°',
       misura: (f, c) => inclV(P(f, 'spalla', c.s), P(f, 'gomito', c.s)),
       disegna: (f, c) => { const s = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s), L = len(sub(g, s)); return { rosso: lines([s, g]), verde: lines([s, [s[0], s[1] + L]]), fix: { gomito: N([s[0], s[1] + L]) }, cerchio: N(g) }; } }],
   visive: [['Cavo in diagonale', 'Cavo più vicino e verticale']] };
@@ -200,7 +200,7 @@ function gEsc(o) { const k = o.k; return Object.assign({ u: '°', fase: 'escursi
 function gBusto(o) { return Object.assign({ id: 'busto', nome: 'Oscillazione del busto (escursione)', u: '°', fase: 'escursione', min: 0, max: 10, err: 'Busto che dondola', ok: 'Busto fermo' }, o, {
   misura: (f, c) => inclV(P(f, 'spalla', c.s), P(f, 'anca', c.s)),
   disegna: (f, c, f0) => { const sp = P(f, 'spalla', c.s), h = P(f, 'anca', c.s), d = sub(P(f0, 'spalla', c.s), P(f0, 'anca', c.s)); const t = [h[0] + d[0], h[1] + d[1]]; return { rosso: lines([sp, h]), verde: lines([h, t]), fix: { spalla: N(t) } }; } }); }
-function gOmero(o) { return Object.assign({ id: 'omero', nome: "Stabilità del gomito (escursione dell'omero)", u: '°', fase: 'escursione', min: 0, max: 15, err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi' }, o, {
+function gOmero(o) { return Object.assign({ id: 'omero', nome: "Stabilità del gomito (escursione dell'omero)", u: '°', fase: 'escursione', min: 0, max: 8, err: 'Gomiti che avanzano', ok: 'Gomiti fermi ai fianchi' }, o, {
   misura: (f, c) => inclV(P(f, 'spalla', c.s), P(f, 'gomito', c.s)),
   disegna: (f, c, f0) => { const sp = P(f, 'spalla', c.s), g = P(f, 'gomito', c.s), d = sub(P(f0, 'gomito', c.s), P(f0, 'spalla', c.s)); const t = [sp[0] + d[0], sp[1] + d[1]]; return { rosso: lines([sp, g]), verde: lines([sp, t]), fix: { gomito: N(t) }, cerchio: N(g) }; } }); }
 function gProf(o) { return Object.assign({ id: 'prof', nome: 'Profondità (coscia rispetto al parallelo)', u: '°', fase: 'chiave', min: -90, max: 10, err: 'Discesa poco profonda', ok: 'Scendi fino a cosce parallele o più giù' }, o, {
@@ -378,7 +378,7 @@ function analyze(name, frames, ar, over, vista) {
     REC = new Set(); try { r.fase === 'speciale' ? r.calcola(frames, reps[0], c) : r.misura(frames[reps[0].key], c); } catch (e) {} const idx = [...REC]; REC = null;
     // gradi mostrati solo se affidabili: angoli di anca/ginocchio/busto/tibia sul piano sagittale (studi: errore medio ~3-5°)
     const num = r.u === '°' && (vista || def.vista) === 'Laterale' && r.num !== false && idx.length && idx.every(i => SAG.includes(i));
-    const tol = r.u === '°' ? 5 : 10;
+    const tol = r.u === '°' ? (r.fase === 'escursione' ? 3 : 5) : 10; // le variazioni nello stesso video hanno meno errore di misura delle posizioni assolute
     const q = i => Math.min(...idx.map(j => frames[i].lm[j][2]));
     const per = reps.map(rep => {
       if (r.fase === 'speciale') { const o = r.calcola(frames, rep, c); return { v: o.v, i: rep.key, f0: o.f0 }; }
@@ -419,12 +419,15 @@ window.POSE_SEQ = (() => {
     return out; }
   const resample = (arr, n) => Array.from({ length: n }, (_, i) => arr[Math.min(arr.length - 1, Math.round(i * (arr.length - 1) / Math.max(1, n - 1)))]);
   // restituisce la sequenza della cliente (ripetizione peggiore) e quella corretta: una sua ripetizione buona oppure la sua stessa ripetizione corretta articolazione per articolazione
-  function build(frames, A, x) { const rep = A.reps[x.worst]; if (!rep) return null; const c = A.c, pw = x.per[x.worst];
+  function build(frames, A, x, forceFix) { const rep = A.reps[x.worst]; if (!rep) return null; const c = A.c, pw = x.per[x.worst];
     const fr = frames.slice(rep.start, rep.end + 1); if (fr.length < 4) return null; const seqA = fr.map(f => f.lm);
-    if (x.okRep != null && x.okRep !== x.worst) { const rb = A.reps[x.okRep]; const fb = frames.slice(rb.start, rb.end + 1); return { seqA, seqB: resample(fb.map(f => f.lm), seqA.length), key: rep.key - rep.start, src: 'rep', tA: fr[0].t, tB: fb[0].t }; }
+    if (!forceFix && goodRep(x) != null) { const rb = A.reps[x.okRep]; const fb = frames.slice(rb.start, rb.end + 1); return { seqA, seqB: resample(fb.map(f => f.lm), seqA.length), key: rep.key - rep.start, src: 'rep', tA: fr[0].t, tB: fb[0].t }; }
     const f0 = pw.f0 || frames[rep.start]; const kRel = rep.key - rep.start, n = fr.length;
     const wOf = i => { const tri = i <= kRel ? (kRel ? i / kRel : 1) : ((n - 1 - kRel) ? (n - 1 - i) / (n - 1 - kRel) : 1); return x.r.fase === 'chiave' ? tri : x.r.fase === 'partenza' ? 1 - tri : 1; };
     let any = false; const seqB = fr.map((f, i) => { let d; try { d = x.r.disegna(f, c, f0, x.r); } catch (e) { d = null; } if (d && d.fix && Object.keys(d.fix).some(k => k !== '_s')) any = true; return applyFix(f.lm, c.s, d && d.fix, wOf(i)); });
-    if (!any) return null; return { seqA, seqB, key: kRel, src: 'fix', tA: fr[0].t, tB: fr[0].t }; }
-  return { build, applyFix };
+    if (!any) return null; const diff = Math.max(...seqA.map((a, i) => Math.max(...a.map((p, j) => (p[2] > 0.4 ? Math.hypot(p[0] - seqB[i][j][0], p[1] - seqB[i][j][1]) : 0))))); return { seqA, seqB, key: kRel, src: 'fix', diff, tA: fr[0].t, tB: fr[0].t }; }
+  // una ripetizione della cliente vale come "corretta" solo se è nel range E chiaramente diversa da quella sbagliata
+  function goodRep(x) { if (x.okRep == null || x.okRep === x.worst) return null; const vw = x.per[x.worst].v, vb = x.per[x.okRep].v, tol = x.tol || 5;
+    const inside = vb >= x.r.min + (x.r.min > -90 ? tol * 0.5 : 0) && vb <= x.r.max - tol * 0.5; return inside && Math.abs(vw - vb) >= 2 * tol ? x.okRep : null; }
+  return { build, applyFix, goodRep };
 })();

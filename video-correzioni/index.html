@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.13"></script>
-<script src="pose.js?v=2026-12-04.13"></script>
+<script src="libreria.js?v=2026-12-04.14"></script>
+<script src="pose.js?v=2026-12-04.14"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.13';
+const APPV='2026-12-04.14';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -653,7 +653,7 @@ function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR
  <div class="row" style="margin-top:10px"><button class="btn" id="auMan" data-act="autoManual">${ico('spark')}Crea dalle mie indicazioni</button></div>
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
- (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div>${r.errore?`<div class="small" style="color:#c2241b">Errore rilevato: ${esc(r.errore)}</div>`:''}<div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
+ (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div>${r.errore?`<div class="small" style="color:#c2241b">Errore rilevato: ${esc(r.errore)}</div>`:''}<div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.note?`<p class="small" style="color:#c2241b;margin:6px 0 0">${esc(AU.note)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
 function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
 function uniqT(t){let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt=+(tt+0.001).toFixed(3);return tt}
 const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
@@ -673,7 +673,7 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
   else P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:frase,lib:true}));
   let fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3),altri=null;
   if(manual){aiStatus('Leggo le tue indicazioni…');const M=await interpretManual(manual,A);fails=[];
-   M.regole.forEach(it=>{const x=A.res.find(z=>z.r.id===it.id);if(!x||x.incerta||fails.some(z=>z.r.id===it.id))return;fails.push(Object.assign({},x,{errTxt:it.errore||x.errTxt,r:Object.assign({},x.r,{err:it.errore||x.r.err,ok:it.correzione||x.r.ok})}))});altri=M.altri}
+   M.regole.forEach(it=>{const x=A.res.find(z=>z.r.id===it.id);if(!x||x.incerta||fails.some(z=>z.r.id===it.id))return;const eT=it.errore||x.errTxt||x.r.err;fails.push(Object.assign({},x,{errTxt:eT,r:Object.assign({},x.r,{err:eT,ok:it.correzione||x.r.ok})}))});altri=M.altri}
   const ref=await get('ref:'+P.esercizio);
   for(const x of fails){const pw=x.per[x.worst],f=RW(frames[pw.i]),d=x.r.disegna(f,A.c,RW(pw.f0),x.r);
    const fe=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);
@@ -685,21 +685,23 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
    POSE.fixArrows(f,A.c,d.fix).concat(POSE.cues(P.esercizio,f,A.c.s)).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fe.id})));
    P.captions.push(mk({fz:fe.id,text:x.errTxt||x.r.err,lib:true}));
    // CORRETTO: mai sopra il fotogramma sbagliato della cliente
-   if(x.okRep!=null){const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'video'});const pg=x.per[x.okRep],fg=RW(frames[pg.i]),dg=x.r.disegna(fg,A.c,RW(pg.f0),x.r);fo.srcT=fg.t;P.freezes.push(fo);
+   const gr=manual?null:POSE_SEQ.goodRep(x);
+   if(gr!=null){const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'video'});const pg=x.per[gr],fg=RW(frames[pg.i]),dg=x.r.disegna(fg,A.c,RW(pg.f0),x.r);fo.srcT=fg.t;P.freezes.push(fo);
     P.marks.push(mk({type:'skel',only:OL,lm:fg.lm,color:'verde',thin:true,pts:[],fz:fo.id}));(dg.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));dg.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'verde',fz:fo.id})));
     if(x.num)P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: circa ${POSE.fmtV(x.r,pg.v)} ✓`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}));POSE.cues(P.esercizio,fg,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}))}
    else if(ref){const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'img',img:ref});P.freezes.push(fo);P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}))}
    else if(d.fix){sagomaCorretta(f.t+0.001,POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1),OL,x.r.ok,A.c.s)}
    // confronto animato a fine video
-   {const SQ=POSE_SEQ.build(frames,A,x);if(SQ)confrontoAnim(SQ,OL,x.errTxt||x.r.err,x.r.ok);
-    else{const okF=x.okRep!=null?RW(frames[x.per[x.okRep].i]):null;const lmB=okF?okF.lm:(d.fix?POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1):null);if(lmB)confronto(f.lm,f.t,lmB,okF?okF.t:f.t,x.r.ok,OL,x.errTxt||x.r.err)}}}
-  if(!manual&&!fails.length&&A.reps.length){const f=RW(frames[A.reps[0].key]);const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
+   {const SQ=POSE_SEQ.build(frames,A,x,!!manual);if(SQ&&(SQ.src==='rep'||SQ.diff>=0.012))confrontoAnim(SQ,OL,x.errTxt||x.r.err,x.r.ok);
+    else if(SQ){P.auto.note=(P.auto.note||'')+`«${x.errTxt||x.r.err}»: differenza troppo piccola per essere vista nel confronto, controlla tu il video. `}
+    else{const okF=gr!=null?RW(frames[x.per[gr].i]):null;const lmB=okF?okF.lm:(d.fix?POSE_SEQ.applyFix(f.lm,A.c.s,d.fix,1):null);if(lmB)confronto(f.lm,f.t,lmB,okF?okF.t:f.t,x.r.ok,OL,x.errTxt||x.r.err)}}}
+  if(false){const f=RW(frames[A.reps[0].key]);const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
   P.auto.visive='';
   if(manual){if(altri&&altri.length){aiStatus('Cerco nel video le altre correzioni…');P.auto.visive=await manualVisual(altri,frames,A,OL)}P.auto.manuale=manual}
   else if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
   else P.auto.visive='non fatto: manca la chiave Gemini';
   cmpAllaFine();
-  aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(manual?'Bozza pronta dalle tue indicazioni: verifica gli stop':fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
+  aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(manual?'Bozza pronta dalle tue indicazioni: verifica gli stop':fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Nessun errore oltre le soglie: se vedi un errore scrivilo in Correzioni a mano')}
  catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+String(e.message||e).slice(0,120))}
  finally{const b=$('#auGo');if(b)b.disabled=false}}
 // ritaglio attorno alla sagoma e posizionamento nella metà (proporzioni originali, spazio sotto per la scritta)
@@ -750,12 +752,13 @@ async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome
 «${txt}»
 MISURE AUTOMATICHE DISPONIBILI (id: nome | errore | correzione):
 ${regole.map(r=>`- ${r.id}: ${r.nome} | ${r.errore} | ${r.correzione}`).join('\n')}
-Per ogni correzione scritta da Morgana: se corrisponde a una misura, mettila in "regole" con il suo id; altrimenti in "altri". Riscrivi "errore" e "correzione" in italiano corretto, brevi (massimo 60 caratteri), seconda persona, senza abbreviazioni, mantenendo esattamente il significato di Morgana e le sue parole dove possibile. Se Morgana non scrive la correzione, scrivila tu in modo semplice e coerente con l'errore. Non aggiungere correzioni che Morgana non ha scritto.
+ATTENZIONE: Morgana può scrivere l'errore della cliente (es. "gomiti che avanzano") oppure direttamente la correzione da fare (es. "gomiti bloccati ai fianchi"). Capisci quale dei due ha scritto: "errore" deve descrivere cosa sbaglia la cliente, "correzione" cosa deve fare. Se ha scritto solo la correzione, lascia "errore" vuoto quando corrisponde a una misura (lo rileva l'app), altrimenti scrivi l'errore opposto in modo semplice. Per ogni indicazione: se corrisponde a una misura, mettila in "regole" con il suo id; altrimenti in "altri". Riscrivi "errore" e "correzione" in italiano corretto, brevi (massimo 60 caratteri), seconda persona, senza abbreviazioni, mantenendo esattamente il significato di Morgana e le sue parole dove possibile. Se Morgana non scrive la correzione, scrivila tu in modo semplice e coerente con l'errore. Non aggiungere correzioni che Morgana non ha scritto.
 Rispondi solo con JSON: {"regole":[{"id":"","errore":"","correzione":""}],"altri":[{"errore":"","correzione":""}]}`}]);
   if(R&&(R.regole||R.altri))return{regole:(R.regole||[]).filter(r=>regole.some(q=>q.id===r.id)),altri:(R.altri||[]).filter(a=>a&&a.errore)}}catch(e){toast('Gemini non disponibile: collego le frasi da sola')}}
  const STOP=new Set(['alto','alta','basso','bassa','ripetizione','ripetizioni','meta','durante','lato','sinistro','destro','sinistra','destra','troppo','sempre','della','delle','dalla','nella','quando','molto','fino','verso','mentre','tutta','tutto']);const kw=t=>words(t).filter(w=>!STOP.has(w));
  const out={regole:[],altri:[]};parti.forEach(p=>{const W1=new Set(kw(p));let best=null,bs=0,bn=0;regole.forEach(r=>{const W2=new Set(kw(r.nome+' '+r.errore+' '+r.correzione));let n=0;W1.forEach(w=>{if(W2.has(w))n++});if(n>bn){bn=n;bs=n/(W1.size||1);best=r}});
-  const frase=p[0].toUpperCase()+p.slice(1);if(best&&bn>=1&&bs>=0.34)out.regole.push({id:best.id,errore:frase,correzione:best.correzione});else out.altri.push({errore:frase,correzione:''})});return out}
+  const frase=p[0].toUpperCase()+p.slice(1);const isCorr=/\b(tieni|tienil|mantieni|bloccat|ferm|porta|spingi|scendi|sali|resta|controlla|stringi|apri|chiudi|allinea|dritt|in linea|vicin)/i.test(p)&&!/\b(non |troppo|che si|che va|che vanno|avanzano|si alza|si piega|cede|cedono|dondol)/i.test(p);
+  if(best&&bn>=1&&bs>=0.34)out.regole.push(isCorr?{id:best.id,errore:'',correzione:frase}:{id:best.id,errore:frase,correzione:best.correzione});else out.altri.push(isCorr?{errore:'Esecuzione da correggere',correzione:frase}:{errore:frase,correzione:''})});return out}
 async function manualVisual(items,frames,A,OL){let found=0;const keys=A.reps.length?[...new Set(A.reps.flatMap(r=>[r.start,Math.round((r.start+r.key)/2),r.key]))].slice(0,15):[0,Math.floor(frames.length/2)];
  let R=null;if(S.key){try{const parts=[{text:`Guarda questi fotogrammi di "${P.esercizio}". Morgana ha indicato questi errori della cliente:\n${items.map((it,i)=>`${i+1}. ${it.errore}`).join('\n')}\nPer ognuno indica il fotogramma in cui si vede meglio, la zona del corpo e, se esiste, un fotogramma in cui lo stesso punto è eseguito bene (stessa fase del movimento), altrimenti null. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"tempo_corretto":null,"punto":{"x":0.5,"y":0.5}}]} (tempi = tra quelli forniti, punto 0-1).`}];
   for(const i of keys){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}R=await gemini(parts)}catch(e){}}
