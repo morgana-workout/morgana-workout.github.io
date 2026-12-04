@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.15"></script>
-<script src="pose.js?v=2026-12-04.15"></script>
+<script src="libreria.js?v=2026-12-04.16"></script>
+<script src="pose.js?v=2026-12-04.16"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.15';
+const APPV='2026-12-04.16';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -654,7 +654,8 @@ function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
  (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div>${r.errore?`<div class="small" style="color:#c2241b">Errore rilevato: ${esc(r.errore)}</div>`:''}<div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.note?`<p class="small" style="color:#c2241b;margin:6px 0 0">${esc(AU.note)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
-function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
+// rigenerando si sostituisce TUTTA la bozza automatica (anche gli elementi già verificati); restano solo le cose fatte a mano
+function clearAI(){P.captions=P.captions.filter(x=>!x.ai);P.marks=P.marks.filter(x=>!x.ai);const rm=new Set(P.freezes.filter(x=>x.ai).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
 function uniqT(t){let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt=+(tt+0.001).toFixed(3);return tt}
 const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
 async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=POSE.R[P.esercizio];if(!D){toast('Scegli un esercizio con regole automatiche');return}if(PL.playing)stopPlay();const btn=$('#auGo');if(btn)btn.disabled=true;
