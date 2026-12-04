@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.9"></script>
-<script src="pose.js?v=2026-12-04.9"></script>
+<script src="libreria.js?v=2026-12-04.10"></script>
+<script src="pose.js?v=2026-12-04.10"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.9';
+const APPV='2026-12-04.10';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -432,10 +432,10 @@ function draw(){if(!P)return;const fz=PL.mode==='freeze'?PL.fz:null;cx.fillStyle
 
 /* ---------- player ---------- */
 function loop(){if(P&&document.querySelector('#v-editor.on')){
- if(PL.playing){if(PL.mode==='video'){const t=V.currentTime;const f=P.freezes.filter(f=>!PL.done.has(f.id)&&f.t>=PL.lastT-0.002&&f.t<=t+0.001).sort((a,b)=>a.t-b.t)[0];
+ if(PL.playing){if(PL.mode==='video'){const t=V.currentTime;const f=P.freezes.filter(f=>!PL.done.has(f.id)&&f.t>=PL.lastT-0.002&&f.t<=Math.max(t,PL.lastT)+0.005).sort((a,b)=>a.t-b.t)[0];
    if(f&&IMG.has(f.id)){PL.done.add(f.id);V.pause();PL.mode='freeze';PL.fz=f;PL.fzStart=performance.now()}
-   else if(t>=P.trim.b-0.02||V.ended){stopPlay(true)}PL.lastT=t}
-  else if(PL.mode==='freeze'&&(performance.now()-PL.fzStart)/1000>=PL.fz.d){PL.mode='video';PL.fz=null;V.play().catch(()=>{})}}
+   else if(t>=P.trim.b-0.02||V.ended){stopPlay(true)}if(PL.mode==='video')PL.lastT=Math.max(PL.lastT,t)}
+  else if(PL.mode==='freeze'&&(performance.now()-PL.fzStart)/1000>=PL.fz.d){const ft=PL.fz.t;PL.mode='video';PL.fz=null;PL.lastT=ft;const nx=P.freezes.filter(f=>!PL.done.has(f.id)&&f.t>=ft-0.002&&f.t<=Math.max(V.currentTime,ft)+0.005);if(nx.length){/* il prossimo stop parte al giro successivo */}else if(V.ended||V.currentTime>=P.trim.b-0.03){stopPlay(true)}else V.play().catch(()=>{})}}
  draw();uiTime()}
  requestAnimationFrame(loop)}
 async function startPlay(){if(!P)return;await prepareFreezes();
@@ -696,6 +696,7 @@ async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=
   if(manual){if(altri&&altri.length){aiStatus('Cerco nel video le altre correzioni…');P.auto.visive=await manualVisual(altri,frames,A,OL)}P.auto.manuale=manual}
   else if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
   else P.auto.visive='non fatto: manca la chiave Gemini';
+  cmpAllaFine();
   aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(manual?'Bozza pronta dalle tue indicazioni: verifica gli stop':fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
  catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+String(e.message||e).slice(0,120))}
  finally{const b=$('#auGo');if(b)b.disabled=false}}
@@ -712,6 +713,8 @@ function confronto(lmA,tA,lmB,tB,txt,OL,errTxt,ai=true){const fc={id:uid(),t:uni
 function setCmpSide(fc,k,t,lm,OL){const key=k?'srcB':'srcA',rk=k?'rb':'ra';fc[key]=t;P.marks=P.marks.filter(m=>!(m.fz===fc.id&&m.side===k));
  if(lm){fc[rk]=cropBox(lm,OL,k);P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lm,fc[rk]),color:k?'verde':'rosso',pts:[],fz:fc.id,side:k,ai:fc.ai,ok:fc.ok})}
  else fc[rk]=cropBox([],null,k);IMG.delete(fc.id)}
+// i confronti affiancati automatici vanno a fine video, uno dopo l'altro
+function cmpAllaFine(){const cs=P.freezes.filter(f=>f.kind==='confronto'&&f.ai&&!f.ok).sort((a,b)=>a.t-b.t);cs.forEach((f,i)=>{f.t=+(P.trim.b-0.12+i*0.001).toFixed(3)})}
 function poseLmAt(t){const F=P.pose;if(!F||!F.length)return null;const f=F.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return Math.abs(f.t-t)<0.15?(f.raw||f.lm):null}
 // interpreta le correzioni scritte da Morgana: collega ogni frase a una misura dell'esercizio, il resto diventa correzione visiva
 async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome:x.r.nome,errore:x.r.err,correzione:x.r.ok}));
