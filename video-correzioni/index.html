@@ -589,7 +589,8 @@ function applyError(er,forced){const ex=exFind(P.esercizio);let tt=er.tempo;whil
  if(er.punto&&isFinite(er.punto.x)&&isFinite(er.punto.y)){const x=clamp(+er.punto.x,0,1),y=clamp(+er.punto.y,0,1);P.marks.push({id:uid(),type:'cerchio',pts:[[x,y],[x+0.08*Math.min(W,H)/W,y]],color:'rosso',fz:fe.id,ai:true,ok:false})}
  const fo={id:uid(),t:tt+0.001,srcT:er.rep_migliore!=null?er.rep_migliore:er.tempo,d:S.fz,kind:'corretto',src:'video',ai:true,ok:false};
  get('ref:'+P.esercizio).then(ref=>{if(ref&&er.rep_migliore==null){fo.src='img';fo.img=ref;IMG.delete(fo.id);save()}});
- P.freezes.push(fo);P.captions.push({id:uid(),fz:fo.id,text:er.correzione,ai:true,ok:false,lib:libScore(er.correzione,ex)>=0.6})}
+ P.freezes.push(fo);P.captions.push({id:uid(),fz:fo.id,text:er.correzione,ai:true,ok:false,lib:libScore(er.correzione,ex)>=0.6});
+ const pf=P.pose&&poseAt(fo.srcT);if(pf){const sd=(P.skelOnly&&P.skelOnly.includes(12))?1:0;POSE.cues(P.esercizio,pf,sd).forEach(l=>P.marks.push({id:uid(),type:'freccia',pts:l,color:'verde',fz:fo.id,ai:true,ok:false}))}}
 function applyAI(R,times){snap();
  P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rmF=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rmF.has(f.id));P.marks=P.marks.filter(m=>!rmF.has(m.fz));P.captions=P.captions.filter(c=>!rmF.has(c.fz));IMG.clear();
  const a=P.trim.a,b=P.trim.b;const inT=t=>isFinite(+t)&&+t>=a-0.01&&+t<=b+0.01;
@@ -630,7 +631,7 @@ function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR
  ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo. ${nR?nR+' misure automatiche (modificabili in Libreria)':'Nessuna misura automatica: per questo esercizio controlla Gemini'} + controllo visivo Gemini sugli errori della tua libreria${S.key?'':' (serve la chiave in Impostazioni)'}.</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
- (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.fail?'err':'ok'}">${r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div></div>`).join('')}</div>${AU.visive?`<p class="small mut" style="margin:10px 0 0">Controllo visivo Gemini: ${esc(AU.visive)}</p>`:''}</div>`:'')}
+ (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.visive?`<p class="small mut" style="margin:10px 0 0">Controllo visivo Gemini: ${esc(AU.visive)}</p>`:''}</div>`:'')}
 function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
 function uniqT(t){let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt=+(tt+0.001).toFixed(3);return tt}
 const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
@@ -640,7 +641,7 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
   aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER);if(!A){toast('Analisi non riuscita');return}
   snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
-  P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>POSE.fmtV(x.r,p.v)),fail:x.fail}))};
+  P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
   P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:D.frase||phrases(exFind(P.esercizio)).ric[0]||phrases(exFind(P.esercizio)).mov[0]||P.esercizio,lib:true}));
   const fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3);
   const ref=await get('ref:'+P.esercizio);
@@ -650,19 +651,19 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
    d.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'rosso',fz:fe.id})));
    (d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fe.id})));
    if(d.cerchio)P.marks.push(mk({type:'cerchio',pts:[d.cerchio,[d.cerchio[0]+0.06*Math.min(W,H)/W,d.cerchio[1]]],color:'rosso',fz:fe.id}));
-   P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: ${POSE.fmtV(x.r,pw.v)}`,slot:0,color:'rosso',pts:[[0.08,0.14]],fz:fe.id}));
-   P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:1,color:'verde',pts:[[0.08,0.19]],fz:fe.id}));
+   if(x.num){P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: circa ${POSE.fmtV(x.r,pw.v)}`,slot:0,color:'rosso',pts:[[0.08,0.14]],fz:fe.id}));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:1,color:'verde',pts:[[0.08,0.19]],fz:fe.id}))}
+   POSE.fixArrows(f,A.c,d.fix).concat(POSE.cues(P.esercizio,f,A.c.s)).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fe.id})));
    P.captions.push(mk({fz:fe.id,text:x.r.err,lib:true}));
    const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'video'});
    if(x.okRep!=null){const pg=x.per[x.okRep],fg=frames[pg.i],dg=x.r.disegna(fg,A.c,pg.f0);fo.srcT=fg.t;P.freezes.push(fo);
     P.marks.push(mk({type:'skel',only:OL,lm:fg.lm,color:'verde',thin:true,pts:[],fz:fo.id}));dg.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'verde',fz:fo.id})));
-    P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: ${POSE.fmtV(x.r,pg.v)} ✓`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
+    if(x.num)P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: circa ${POSE.fmtV(x.r,pg.v)} ✓`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}));POSE.cues(P.esercizio,fg,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})))}
    else if(d.fix){fo.srcT=f.t;P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'rosso',faded:true,pts:[],fz:fo.id}));P.marks.push(mk({type:'skel',only:OL,lm:POSE.fixedPose(f,A.c,d.fix),color:'verde',pts:[],fz:fo.id}));
-    (d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
+    (d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));if(x.num)P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}));POSE.cues(P.esercizio,{lm:POSE.fixedPose(f,A.c,d.fix)},A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})))}
    else if(ref){fo.src='img';fo.img=ref;P.freezes.push(fo)}
-   else{fo.srcT=f.t;P.freezes.push(fo);(d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
+   else{fo.srcT=f.t;P.freezes.push(fo);(d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));if(x.num)P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})))}
    P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}))}
-  if(!fails.length&&A.reps.length){const f=frames[A.reps[0].key];const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
+  if(!fails.length&&A.reps.length){const f=frames[A.reps[0].key];const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
   P.auto.visive='';if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
   else P.auto.visive='non fatto: manca la chiave Gemini';
   aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}

@@ -39,7 +39,8 @@ async function track(video, seek, a, b, onProgress) {
 /* ---------- geometria ---------- */
 const I = { naso: 0, orecchio: [7, 8], spalla: [11, 12], gomito: [13, 14], polso: [15, 16], anca: [23, 24], ginocchio: [25, 26], caviglia: [27, 28], tallone: [29, 30], punta: [31, 32] };
 let AR = 9 / 16;
-const P = (f, name, s) => { const i = Array.isArray(I[name]) ? I[name][s] : I[name]; const p = f.lm[i]; return [p[0] * AR, p[1]]; };
+let REC = null;
+const P = (f, name, s) => { const i = Array.isArray(I[name]) ? I[name][s] : I[name]; if (REC) REC.add(i); const p = f.lm[i]; return [p[0] * AR, p[1]]; };
 const N = q => [q[0] / AR, q[1]];               // torna a coordinate normalizzate
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 const len = v => Math.hypot(v[0], v[1]);
@@ -143,7 +144,7 @@ R['RDL (stacco rumeno)'] = {
     { id: 'gin', nome: 'Ginocchia fisse (escursione flessione ginocchio)', err: 'Ginocchia che si piegano troppo', ok: 'Ginocchia leggermente flesse e fisse', fase: 'escursione', min: 0, max: 20, u: '°',
       misura: (f, c) => ang(P(f, 'anca', c.s), P(f, 'ginocchio', c.s), P(f, 'caviglia', c.s)),
       disegna: (f, c) => { const h = P(f, 'anca', c.s), k = P(f, 'ginocchio', c.s), a = P(f, 'caviglia', c.s); return { rosso: lines([h, k], [k, a]), verde: [], cerchio: N(k) }; } },
-    { id: 'troppo', nome: "Discesa oltre l'arretramento del bacino", err: 'Scendi troppo: lavora la lombare', ok: 'Fermati quando il gluteo non va più indietro', fase: 'speciale', min: 0, max: 10, u: '%',
+    { id: 'troppo', nome: "Discesa oltre l'arretramento del bacino", err: 'Scendi troppo: lavora la lombare', ok: 'Fermati quando il gluteo non va più indietro', fase: 'speciale', num: false, min: 0, max: 10, u: '%',
       calcola: (fr, rep, c) => { const back = i => Math.abs(P(fr[i], 'anca', c.s)[0] - P(fr[i], 'caviglia', c.s)[0]); let mx = 0; for (let i = rep.start; i <= rep.key; i++) mx = Math.max(mx, back(i)); let j = rep.key; for (let i = rep.start; i <= rep.key; i++) if (back(i) >= 0.95 * mx) { j = i; break; } const v = (P(fr[rep.key], 'spalla', c.s)[1] - P(fr[j], 'spalla', c.s)[1]) / torso(fr[rep.key], c.s) * 100; return { v, f0: fr[j] }; },
       disegna: (f, c, f0) => { const s = P(f, 'spalla', c.s), h = P(f, 'anca', c.s), d = sub(P(f0, 'spalla', c.s), P(f0, 'anca', c.s)); const t = [h[0] + d[0], h[1] + d[1]]; return { rosso: lines([s, h]), verde: lines([h, t]), fix: { spalla: N(t) } }; } },
     { id: 'peso', nome: 'Baricentro: manubri rispetto alla caviglia (stima)', err: 'Peso sul tallone', ok: 'Peso sulle punte, baricentro avanti', fase: 'chiave', min: 0, max: 200, u: '%',
@@ -265,6 +266,25 @@ function only(name, frames) { const d = R[name]; if (!d || d.vista !== 'Laterale
   const s = v(0) >= v(1) ? 0 : 1; const set = [0, 11, 13, 15, 23, 25, 27, 29, 31].map(i => i ? i + s : 0);
   if (d.gambe) [23, 25, 27, 29, 31].forEach(i => set.push(i + 1 - s)); return set; }
 
+
+// spostamento del peso sui piedi e orientamento del bacino (frecce verdi), dalle frasi della libreria
+const CUE = { punta: ['Affondo bulgaro (split squat bulgaro)', 'RDL (stacco rumeno)', 'RDL B-stance / monopodalico'],
+  piede: ['Squat (bilanciere o multipower)', 'Squat assistito (TRX / box squat)', 'Leg press', 'Sumo squat con manubrio', 'Goblet squat (anche con talloni rialzati)', 'Squat to press', 'Step up', 'Kettlebell swing', 'Good morning'],
+  tallone: ['Hip thrust', 'Ponte glutei / glute bridge', 'Affondi (avanti / camminata)', 'Affondo posteriore senza peso', 'Split squat'] };
+const BAC = { indietro: ['RDL (stacco rumeno)', 'RDL B-stance / monopodalico', 'Good morning', 'Kettlebell swing'], giu: ['Squat (bilanciere o multipower)', 'Squat assistito (TRX / box squat)', 'Goblet squat (anche con talloni rialzati)', 'Sumo squat con manubrio'], su: ['Hip thrust', 'Ponte glutei / glute bridge'] };
+function cues(name, f, s) { const out = []; const lm = f.lm; const hl = lm[29 + s], tp = lm[31 + s], hp = lm[23 + s]; if (!hl || !tp) return out;
+  const back = Math.sign(hl[0] - tp[0]) || 1, footLen = Math.hypot((tp[0] - hl[0]) * AR, tp[1] - hl[1]) || 0.05, up = footLen * 0.9;
+  const tipo = Object.keys(CUE).find(k => CUE[k].includes(name));
+  if (tipo === 'punta') out.push([[hl[0], hl[1] - up * .35], [hl[0] + (tp[0] - hl[0]) * .7, tp[1] - up * .35]]);
+  if (tipo === 'tallone') out.push([[hl[0], hl[1] - up * 1.1], [hl[0], hl[1] - up * .15]]);
+  if (tipo === 'piede') { out.push([[hl[0], hl[1] - up * 1.1], [hl[0], hl[1] - up * .15]]); out.push([[tp[0], tp[1] - up * 1.1], [tp[0], tp[1] - up * .15]]); }
+  const b = Object.keys(BAC).find(k => BAC[k].includes(name)); const L = footLen * 1.3;
+  if (b && hp) { const d = b === 'indietro' ? [back * L / AR, 0] : b === 'giu' ? [back * L * .7 / AR, L * .7] : [0, -L]; out.push([[hp[0], hp[1]], [hp[0] + d[0], hp[1] + d[1]]]); }
+  return out; }
+function fixArrows(f, c, fix) { const out = []; if (!fix) return out; const sd = fix._s != null ? fix._s : c.s;
+  for (const k in fix) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; const a = f.lm[i], b = fix[k]; if (Math.hypot((b[0] - a[0]) * AR, b[1] - a[1]) > 0.025) out.push([[a[0], a[1]], [a[0] + (b[0] - a[0]) * .85, a[1] + (b[1] - a[1]) * .85]]); }
+  return out; }
+
 /* ---------- analisi ---------- */
 function rulesFor(name, c, over) {
   const def = R[name]; if (!def) return [];
@@ -277,16 +297,25 @@ function analyze(name, frames, ar, over) {
   const c = def.ctx(frames);
   const reps = findReps(frames, f => def.segnale(f, c), def.chiave);
   const rules = rulesFor(name, c, over);
+  const SAG = [11, 12, 23, 24, 25, 26, 27, 28];
   const res = rules.map(r => {
+    REC = new Set(); try { r.fase === 'speciale' ? r.calcola(frames, reps[0], c) : r.misura(frames[reps[0].key], c); } catch (e) {} const idx = [...REC]; REC = null;
+    // gradi mostrati solo se affidabili: angoli di anca/ginocchio/busto/tibia sul piano sagittale (studi: errore medio ~3-5°)
+    const num = r.u === '°' && def.vista === 'Laterale' && r.num !== false && idx.length && idx.every(i => SAG.includes(i));
+    const tol = r.u === '°' ? 5 : 10;
+    const q = i => Math.min(...idx.map(j => frames[i].lm[j][2]));
     const per = reps.map(rep => {
       if (r.fase === 'speciale') { const o = r.calcola(frames, rep, c); return { v: o.v, i: rep.key, f0: o.f0 }; }
       if (r.fase === 'escursione') { let mn = 1e9, mx = -1e9, imx = rep.key; for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (v < mn) mn = v; if (v > mx) { mx = v; imx = i; } } const v0 = r.misura(frames[rep.start], c); let iw = rep.start, dw = -1; for (let i = rep.start; i <= rep.end; i++) { const d = Math.abs(r.misura(frames[i], c) - v0); if (d > dw) { dw = d; iw = i; } } return { v: mx - mn, i: iw, f0: frames[rep.start] }; }
       if (r.fase === 'tutto') { const o = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0; let bi = rep.start, bv = r.misura(frames[rep.start], c); for (let i = rep.start; i <= rep.end; i++) { const v = r.misura(frames[i], c); if (o(v) > o(bv)) { bv = v; bi = i; } } return { v: bv, i: bi, f0: frames[rep.start] }; }
       const i = r.fase === 'partenza' ? rep.start : rep.key; return { v: r.misura(frames[i], c), i, f0: frames[rep.start] };
     });
+    per.forEach(p => { p.q = q(p.i); });
     const out = v => v < r.min ? r.min - v : v > r.max ? v - r.max : 0;
-    let worst = 0, best = 0; per.forEach((p, k) => { if (out(p.v) > out(per[worst].v)) worst = k; if (out(p.v) < out(per[best].v)) best = k; });
-    return { r, per, worst, best, fail: per.length && out(per[worst].v) > 0, okRep: per.length && out(per[best].v) === 0 ? best : null, dev: per.length ? out(per[worst].v) : 0 };
+    const valid = per.map((p, k) => k).filter(k => per[k].q >= 0.5);
+    let worst = valid[0] ?? 0, best = valid[0] ?? 0; valid.forEach(k => { if (out(per[k].v) > out(per[worst].v)) worst = k; if (out(per[k].v) < out(per[best].v)) best = k; });
+    const ok = valid.length > 0;
+    return { r, per, worst, best, num: num && ok && per[worst].q >= 0.8, tol, incerta: !ok, fail: ok && out(per[worst].v) > tol, okRep: ok && out(per[best].v) === 0 ? best : null, dev: ok ? out(per[worst].v) : 0 };
   });
   return { c, reps, res, def };
 }
@@ -294,5 +323,5 @@ function fmtV(r, v) { if (r.u === '°') return Math.round(v) + '°'; return Math
 function rangeTxt(r) { const lo = r.min <= -90 ? null : r.min, hi = r.max >= 180 ? null : r.max; if (lo == null) return 'max ' + hi + r.u; if (hi == null) return 'almeno ' + lo + r.u; return lo + '–' + hi + r.u; }
 const SK = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [27, 31], [24, 26], [26, 28], [28, 32]];
 function fixedPose(f, c, fix) { const lm = f.lm.map(p => p.slice()); const sd = fix && fix._s != null ? fix._s : c.s; for (const k in fix || {}) { if (k === '_s') continue; const i = Array.isArray(I[k]) ? I[k][sd] : I[k]; lm[i] = [fix[k][0], fix[k][1], 1]; } return lm; }
-return { only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
+return { cues, fixArrows, only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
 })();
