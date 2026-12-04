@@ -384,3 +384,29 @@ const SK = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24]
 function fixedPose(f, c, fix) { const lm = f.lm.map(p => p.slice()); const sd = fix && fix._s != null ? fix._s : c.s; for (const kk in fix || {}) { if (kk === '_s') continue; const [k, ss] = kk.split('@'); const i = Array.isArray(I[k]) ? I[k][ss != null ? +ss : sd] : I[k]; lm[i] = [fix[kk][0], fix[kk][1], 1]; } return lm; }
 return { guides, cues, fixArrows, only, load, track, analyze, rulesFor, R, fmtV, rangeTxt, SK, fixedPose, setAR: a => { AR = a; } };
 })();
+
+/* ---------- sequenze per i confronti animati ---------- */
+// spostando un'articolazione si spostano anche quelle "a valle" (es. gomito -> polso), così la sagoma resta coerente
+window.POSE_SEQ = (() => {
+  const I = { naso: 0, orecchio: [7, 8], spalla: [11, 12], gomito: [13, 14], polso: [15, 16], anca: [23, 24], ginocchio: [25, 26], caviglia: [27, 28], tallone: [29, 30], punta: [31, 32] };
+  const CH = { 13: [15, 17, 19, 21], 14: [16, 18, 20, 22], 11: [13, 15, 17, 19, 21, 7, 0], 12: [14, 16, 18, 20, 22, 8, 0], 23: [11, 13, 15, 17, 19, 21, 7, 0, 12, 14, 16, 8], 24: [12, 14, 16, 18, 20, 22, 8, 0, 11, 13, 15, 7], 27: [29, 31], 28: [30, 32], 15: [17, 19, 21], 16: [18, 20, 22] };
+  function applyFix(lm, s, fix, w) { const out = lm.map(p => p.slice()); if (!fix) return out; const moved = new Set();
+    const ks = Object.keys(fix).filter(k => k !== '_s'); const sd = fix._s != null ? fix._s : s;
+    // prima le articolazioni "a monte" (anca, spalla), poi quelle a valle
+    const ord = ['anca', 'spalla', 'ginocchio', 'gomito', 'caviglia', 'polso', 'tallone', 'punta', 'orecchio', 'naso'];
+    ks.sort((a, b) => ord.indexOf(a.split('@')[0]) - ord.indexOf(b.split('@')[0]));
+    for (const kk of ks) { const [k, ss] = kk.split('@'); const i = Array.isArray(I[k]) ? I[k][ss != null ? +ss : sd] : I[k]; if (i == null || !out[i]) continue;
+      const dx = (fix[kk][0] - out[i][0]) * w, dy = (fix[kk][1] - out[i][1]) * w; out[i][0] += dx; out[i][1] += dy; moved.add(i);
+      (CH[i] || []).forEach(j => { if (out[j] && !moved.has(j)) { out[j][0] += dx; out[j][1] += dy; } }); }
+    return out; }
+  const resample = (arr, n) => Array.from({ length: n }, (_, i) => arr[Math.min(arr.length - 1, Math.round(i * (arr.length - 1) / Math.max(1, n - 1)))]);
+  // restituisce la sequenza della cliente (ripetizione peggiore) e quella corretta: una sua ripetizione buona oppure la sua stessa ripetizione corretta articolazione per articolazione
+  function build(frames, A, x) { const rep = A.reps[x.worst]; if (!rep) return null; const c = A.c, pw = x.per[x.worst];
+    const fr = frames.slice(rep.start, rep.end + 1); if (fr.length < 4) return null; const seqA = fr.map(f => f.lm);
+    if (x.okRep != null && x.okRep !== x.worst) { const rb = A.reps[x.okRep]; const fb = frames.slice(rb.start, rb.end + 1); return { seqA, seqB: resample(fb.map(f => f.lm), seqA.length), key: rep.key - rep.start, src: 'rep', tA: fr[0].t, tB: fb[0].t }; }
+    const f0 = pw.f0 || frames[rep.start]; const kRel = rep.key - rep.start, n = fr.length;
+    const wOf = i => { const tri = i <= kRel ? (kRel ? i / kRel : 1) : ((n - 1 - kRel) ? (n - 1 - i) / (n - 1 - kRel) : 1); return x.r.fase === 'chiave' ? tri : x.r.fase === 'partenza' ? 1 - tri : 1; };
+    let any = false; const seqB = fr.map((f, i) => { let d; try { d = x.r.disegna(f, c, f0, x.r); } catch (e) { d = null; } if (d && d.fix && Object.keys(d.fix).some(k => k !== '_s')) any = true; return applyFix(f.lm, c.s, d && d.fix, wOf(i)); });
+    if (!any) return null; return { seqA, seqB, key: kRel, src: 'fix', tA: fr[0].t, tB: fr[0].t }; }
+  return { build, applyFix };
+})();
