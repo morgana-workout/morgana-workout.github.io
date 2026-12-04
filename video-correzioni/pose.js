@@ -3,7 +3,7 @@
 window.POSE = (() => {
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task';
-let landmarker = null;
+let landmarker = null, lastTs = 0; // i tempi passati al rilevatore devono sempre crescere, anche tra un'analisi e l'altra
 async function load(onMsg) {
   if (landmarker) return landmarker;
   onMsg && onMsg('Carico il rilevatore delle articolazioni (solo la prima volta)…');
@@ -20,14 +20,14 @@ async function track(video, seek, a, b, onProgress) {
   const n = Math.max(2, Math.round((b - a) * fps));
   const mock = window.__POSE_MOCK;
   const lmk = mock ? null : await load(onProgress);
-  let ts = 1;
+  let ts = lastTs + 1000;
   for (let i = 0; i <= n; i++) {
     const t = a + (b - a) * i / n;
     let lm = null;
     if (mock) lm = mock(t);
     else {
       await seek(t);
-      const r = lmk.detectForVideo(video, ts); ts += 1000 / fps;
+      let r; try { r = lmk.detectForVideo(video, Math.round(ts)); } catch (e) { landmarker = null; throw new Error('Il rilevatore si è bloccato: riprova'); } ts += 1000 / fps; lastTs = ts;
       if (r && r.landmarks && r.landmarks[0]) lm = r.landmarks[0].map(p => [+p.x.toFixed(4), +p.y.toFixed(4), +(p.visibility ?? 1).toFixed(2), +(p.z || 0).toFixed(3)]);
     }
     if (lm) out.push({ t: +t.toFixed(3), lm });

@@ -269,7 +269,7 @@ const S=Object.assign({key:'',model:'gemini-flash-latest',fz:2.5,seg:3,cap:5.4,c
 function saveS(){try{localStorage.setItem('vc-set',JSON.stringify(S))}catch(e){}}
 
 /* ---------- ui helpers ---------- */
-let toastT;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
+let toastT;function toast(m){const t=$('#toast');t.textContent=String(m).slice(0,160);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2600)}
 let sheetCb=null;
 function openSheet(html,cb){$('#sheetBox').innerHTML=html;sheetCb=cb||null;$('#sheet').classList.add('on')}
 function closeSheet(){$('#sheet').classList.remove('on');sheetCb=null}
@@ -674,7 +674,7 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
   P.auto.visive='';if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
   else P.auto.visive='non fatto: manca la chiave Gemini';
   aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
- catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+e.message)}
+ catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+String(e.message||e).slice(0,120))}
  finally{const b=$('#auGo');if(b)b.disabled=false}}
 async function visualCheck(D,frames,A){const ex=exFind(P.esercizio),ph=phrases(ex);const uq=a=>a.filter((x,i)=>x&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
  const gia=new Set(P.captions.map(c=>c.text.toLowerCase()));
