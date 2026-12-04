@@ -397,7 +397,7 @@ function drawMark(c,m,Wd,Hd,o={}){const s=Math.min(Wd,Hd),lw=Math.max(2,s*0.009)
    const deg=Math.round(angleDeg(p[0],p[1],p[2]));const mid=a1+d/2;const fs=s*0.045;c.font=`600 ${fs}px Inter,system-ui`;c.textAlign='center';c.textBaseline='middle';c.fillText(deg+'°',p[1][0]+Math.cos(mid)*(R+fs*1.1),p[1][1]+Math.sin(mid)*(R+fs*1.1))}
    c.beginPath();c.arc(p[1]?p[1][0]:p[0][0],p[1]?p[1][1]:p[0][1],lw*1.3,0,7);c.fill();break}
  case'arco':{if(p.length===2)ln(p[0],p[1]);if(p.length>=3){const cx2=2*p[1][0]-(p[0][0]+p[2][0])/2,cy2=2*p[1][1]-(p[0][1]+p[2][1])/2;c.setLineDash([lw*2.6,lw*2.2]);c.beginPath();c.moveTo(p[0][0],p[0][1]);c.quadraticCurveTo(cx2,cy2,p[2][0],p[2][1]);c.stroke();c.setLineDash([]);c.shadowBlur=0;head(c,[cx2,cy2],p[2],lw*4.2)}break}
- case'skel':{const lm=m.lm||[];c.lineWidth=lw*(m.thin?0.75:1.1);if(m.faded)c.globalAlpha=.42;POSE.SK.forEach(([a,b])=>{const A=lm[a],B=lm[b];if(!A||!B||A[2]<.3||B[2]<.3)return;ln([A[0]*Wd,A[1]*Hd],[B[0]*Wd,B[1]*Hd])});if(!m.faded){c.shadowBlur=0;lm.forEach((q,i)=>{if(i<11||i>28||q[2]<.3||(i>16&&i<23))return;c.beginPath();c.arc(q[0]*Wd,q[1]*Hd,lw*1.15,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=col;c.lineWidth=lw*.6;c.stroke()})}break}
+ case'skel':{const lm=m.lm||[];const ok=m.only?new Set(m.only):null;c.lineWidth=lw*(m.thin?0.75:1.1);if(m.faded)c.globalAlpha=.42;POSE.SK.concat(ok?[[23,24]]:[]).forEach(([a,b])=>{const A=lm[a],B=lm[b];if(!A||!B||A[2]<.3||B[2]<.3)return;if(ok&&(!ok.has(a)||!ok.has(b)))return;ln([A[0]*Wd,A[1]*Hd],[B[0]*Wd,B[1]*Hd])});if(!m.faded){c.shadowBlur=0;lm.forEach((q,i)=>{if(i<11||i>28||q[2]<.3||(i>16&&i<23)||(ok&&!ok.has(i)))return;c.beginPath();c.arc(q[0]*Wd,q[1]*Hd,lw*1.15,0,7);c.fillStyle='#fff';c.fill();c.strokeStyle=col;c.lineWidth=lw*.6;c.stroke()})}break}
  case'box':{const fs=Wd*0.04;c.font=`400 ${fs}px Inter,system-ui`;const tw=c.measureText(m.text||'').width;const x=Wd*0.05,y=Hd*(0.115+(m.slot||0)*0.06);c.shadowBlur=0;c.fillStyle='rgba(11,18,32,.74)';c.beginPath();c.roundRect?c.roundRect(x,y,tw+fs*2.1,fs*1.75,fs*.45):c.rect(x,y,tw+fs*2.1,fs*1.75);c.fill();c.fillStyle=col;c.beginPath();c.arc(x+fs*.8,y+fs*.875,fs*.28,0,7);c.fill();c.fillStyle='#fff';c.textBaseline='middle';c.textAlign='left';c.fillText(m.text||'',x+fs*1.4,y+fs*.9);break}
  case'testo':{const fs=s*0.05;c.font=`500 ${fs}px Inter,system-ui`;c.textBaseline='middle';c.fillText(m.text||'',p[0][0],p[0][1]);break}}
  c.setLineDash([]);c.shadowBlur=0;
@@ -413,7 +413,7 @@ function drawFzFrame(c,f,Wd,Hd){const k=KIND[f.kind]||KIND.errore;const s=Math.m
 function poseAt(t){const F=P.pose;if(!F||!F.length)return null;let lo=0,hi=F.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(F[m].t<t)lo=m;else hi=m}const f=Math.abs(F[lo].t-t)<Math.abs(F[hi].t-t)?F[lo]:F[hi];return Math.abs(f.t-t)<0.2?f:null}
 function renderScene(c,Wd,Hd,ctx){const {fz,t,preview}=ctx;
  if(fz){drawFzFrame(c,fz,Wd,Hd)}
- else if(P.showSkel&&P.pose&&t>=P.trim.a&&t<=P.trim.b){const f=poseAt(t);if(f)drawMark(c,{type:'skel',lm:f.lm,color:'azzurro',thin:true,pts:[]},Wd,Hd)}
+ else if(P.showSkel&&P.pose&&t>=P.trim.a&&t<=P.trim.b){const f=poseAt(t);if(f)drawMark(c,{type:'skel',lm:f.lm,only:P.skelOnly,color:'azzurro',thin:true,pts:[]},Wd,Hd)}
  const ms=P.marks.filter(m=>fz?m.fz===fz.id:(!m.fz&&t>=m.start-0.001&&t<=m.end));
  ms.forEach(m=>drawMark(c,m,Wd,Hd,{sel:preview&&m.id===SEL,draft:preview&&m.ai&&!m.ok}));
  const cs=P.captions.filter(x=>fz?x.fz===fz.id:(!x.fz&&t>=x.start-0.001&&t<=x.end));if(!ctx.noCap)drawCaptions(c,cs,Wd,Hd,P.cap||S.cap,P.capY||S.capY)}
@@ -550,10 +550,11 @@ $('#panel').addEventListener('click',async e=>{const b=e.target.closest('[data-a
 });
 
 /* ---------- AI (Gemini) ---------- */
-async function gemini(parts){if(!S.key)throw new Error('Inserisci la chiave Gemini in Impostazioni');const models=[S.model,'gemini-flash-latest','gemini-2.5-flash'].filter((m,i,a)=>a.indexOf(m)===i);let last;
- for(const m of models){let r,j;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});j=await r.json()}catch(e){throw new Error('Connessione non riuscita: controlla internet')}
+async function gemini(parts){if(!S.key)throw new Error('Inserisci la chiave Gemini in Impostazioni');const models=[S.model,'gemini-flash-latest','gemini-2.5-flash','gemini-2.5-flash-lite'].filter((m,i,a)=>a.indexOf(m)===i);let last;
+ for(const m of models)for(let tent=0;tent<3;tent++){let r,j;try{r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(S.key)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:{responseMimeType:'application/json',temperature:0.1}})});j=await r.json()}catch(e){throw new Error('Connessione non riuscita: controlla internet')}
   if(r.ok){const txt=(j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');try{return JSON.parse(txt.replace(/^```json|```$/g,'').trim())}catch(_){throw new Error('Risposta AI non leggibile, riprova')}}
-  const msg=j?.error?.message||('Errore '+r.status);if(r.status===404||/not found|not supported/i.test(msg)){last=msg;continue}
+  const msg=j?.error?.message||('Errore '+r.status);if(r.status===404||/not found|not supported/i.test(msg)){last=msg;break}
+  if(r.status===503||r.status===500||/high demand|overloaded|unavailable/i.test(msg)){last='Google è sovraccarico in questo momento: riprova tra qualche minuto';aiStatus(`Google è molto carico, riprovo… (${tent+1}/3)`);await sleep(2500*(tent+1));continue}
   if(r.status===429)throw new Error('Limite gratuito raggiunto: riprova tra un minuto');if(r.status===400&&/API key/i.test(msg))throw new Error('Chiave non valida: ricontrollala in Impostazioni');throw new Error(msg)}
  throw new Error(last||'Modello non disponibile')}
 function aiStatus(s){const e=$('#aiSt');if(e)e.textContent=s}
@@ -623,10 +624,10 @@ function renderExport(el){const n=unverified().length;
  $('#eCap').oninput=e=>{P.cap=+e.target.value;save()};$('#eCapY').oninput=e=>{P.capY=+e.target.value;save()}}
 
 /* ---------- automatico (articolazioni + regole) ---------- */
-function autoCard(D,AU){const opts=Object.keys(POSE.R);
+function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR=D?POSE.rulesFor(P.esercizio,{s:0},RULES_OVER).length:0;
  return `<div class="card"><h3 style="font-size:16px">${ico('spark','style="vertical-align:-3px"')} Video automatico</h3><p class="small mut">L'app segue spalle, gomiti, anche, ginocchia e caviglie a ogni fotogramma, misura ogni ripetizione, la confronta con i tuoi range e monta da sola stop ERRORE e CORRETTO con linee, figura corretta e valori. Gira sul telefono: gratis e il video non esce dal dispositivo.</p>
  <label class="f">Esercizio</label><select id="auEx">${opts.map(n=>`<option ${n===P.esercizio?'selected':''}>${esc(n)}</option>`).join('')}${P.esercizio&&!D?`<option selected value="${esc(P.esercizio)}">${esc(P.esercizio)} (senza regole automatiche)</option>`:''}</select>
- ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo.${D.visive.length?' Controllo visivo con Gemini: '+esc(D.visive.map(v=>v[0].toLowerCase()).join(', '))+(S.key?'':' (serve la chiave in Impostazioni)'):''}</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
+ ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo. ${nR?nR+' misure automatiche (modificabili in Libreria)':'Nessuna misura automatica: per questo esercizio controlla Gemini'} + controllo visivo Gemini sugli errori della tua libreria${S.key?'':' (serve la chiave in Impostazioni)'}.</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
  (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.fail?'err':'ok'}">${r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div></div>`).join('')}</div>${AU.visive?`<p class="small mut" style="margin:10px 0 0">Controllo visivo Gemini: ${esc(AU.visive)}</p>`:''}</div>`:'')}
@@ -637,15 +638,15 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
  try{const frames=await POSE.track(V2,seekV2,P.trim.a,P.trim.b,aiStatus);
   if(frames.length<8){toast('Non vedo bene la persona: serve la cliente intera nell\'inquadratura');aiStatus('');return}
   aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER);if(!A){toast('Analisi non riuscita');return}
-  snap();clearAI();P.pose=frames;P.showSkel=true;
+  snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
   P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>POSE.fmtV(x.r,p.v)),fail:x.fail}))};
-  P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:D.frase,lib:true}));
+  P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:D.frase||phrases(exFind(P.esercizio)).ric[0]||phrases(exFind(P.esercizio)).mov[0]||P.esercizio,lib:true}));
   const fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3);
   const ref=await get('ref:'+P.esercizio);
   for(const x of fails){const pw=x.per[x.worst],f=frames[pw.i],d=x.r.disegna(f,A.c,pw.f0);
    const fe=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);
-   P.marks.push(mk({type:'skel',lm:f.lm,color:'bianco',faded:true,pts:[],fz:fe.id}));
+   P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'bianco',faded:true,pts:[],fz:fe.id}));
    d.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'rosso',fz:fe.id})));
    (d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fe.id})));
    if(d.cerchio)P.marks.push(mk({type:'cerchio',pts:[d.cerchio,[d.cerchio[0]+0.06*Math.min(W,H)/W,d.cerchio[1]]],color:'rosso',fz:fe.id}));
@@ -654,25 +655,34 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
    P.captions.push(mk({fz:fe.id,text:x.r.err,lib:true}));
    const fo=mk({t:uniqT(f.t+0.001),d:S.fz,kind:'corretto',src:'video'});
    if(x.okRep!=null){const pg=x.per[x.okRep],fg=frames[pg.i],dg=x.r.disegna(fg,A.c,pg.f0);fo.srcT=fg.t;P.freezes.push(fo);
-    P.marks.push(mk({type:'skel',lm:fg.lm,color:'verde',thin:true,pts:[],fz:fo.id}));dg.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'verde',fz:fo.id})));
+    P.marks.push(mk({type:'skel',only:OL,lm:fg.lm,color:'verde',thin:true,pts:[],fz:fo.id}));dg.rosso.forEach(l=>P.marks.push(mk({type:'linea',pts:l,color:'verde',fz:fo.id})));
     P.marks.push(mk({type:'box',text:`${x.r.nome.split(' (')[0]}: ${POSE.fmtV(x.r,pg.v)} ✓`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
-   else if(d.fix){fo.srcT=f.t;P.freezes.push(fo);P.marks.push(mk({type:'skel',lm:f.lm,color:'rosso',faded:true,pts:[],fz:fo.id}));P.marks.push(mk({type:'skel',lm:POSE.fixedPose(f,A.c,d.fix),color:'verde',pts:[],fz:fo.id}));
+   else if(d.fix){fo.srcT=f.t;P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'rosso',faded:true,pts:[],fz:fo.id}));P.marks.push(mk({type:'skel',only:OL,lm:POSE.fixedPose(f,A.c,d.fix),color:'verde',pts:[],fz:fo.id}));
     (d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
    else if(ref){fo.src='img';fo.img=ref;P.freezes.push(fo)}
    else{fo.srcT=f.t;P.freezes.push(fo);(d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}))}
    P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}))}
-  if(!fails.length&&A.reps.length){const f=frames[A.reps[0].key];const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
-  P.auto.visive='';if(D.visive.length&&S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
-  else if(D.visive.length)P.auto.visive='non fatto: manca la chiave Gemini';
+  if(!fails.length&&A.reps.length){const f=frames[A.reps[0].key];const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
+  P.auto.visive='';if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
+  else P.auto.visive='non fatto: manca la chiave Gemini';
   aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
  catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+e.message)}
  finally{const b=$('#auGo');if(b)b.disabled=false}}
-async function visualCheck(D,frames,A){const keys=[...new Set(A.reps.flatMap(r=>[r.start,r.key]))].slice(0,12);const parts=[];
- const list=D.visive.map((v,i)=>`${i+1}. "${v[0]}"`).join('\n');
- parts.push({text:`Sei l'assistente di Morgana, personal trainer. Guarda questi fotogrammi di ${P.esercizio} (vista ${P.vista}). Dimmi SOLO quali di questi errori sono chiaramente visibili in almeno un fotogramma:\n${list}\nNon segnalare altro. Certezza onesta da 0 a 1. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"punto":{"x":0.5,"y":0.5},"certezza":0.0}]} dove tempo è uno dei tempi forniti e punto la zona dell'errore (0-1).`});
- for(const i of keys){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}
- const R=await gemini(parts);const times=keys.map(i=>frames[i].t);let n=0,dub=0;
- (R.errori||[]).forEach(e=>{const v=D.visive[(+e.numero||0)-1];if(!v||!isFinite(+e.tempo))return;if((+e.certezza||0)<0.6){dub++;return}applyError({titolo:v[0],correzione:v[1],tempo:nearest(+e.tempo,times),punto:e.punto,rep_migliore:null});n++});
+async function visualCheck(D,frames,A){const ex=exFind(P.esercizio),ph=phrases(ex);const uq=a=>a.filter((x,i)=>x&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
+ const gia=new Set(P.captions.map(c=>c.text.toLowerCase()));
+ const E=uq([...D.visive.map(v=>v[0]),...ph.err]).filter(e=>!gia.has(e.toLowerCase())).slice(0,14);const C=uq([...D.visive.map(v=>v[1]),...ph.ric,...ph.mov,...ph.pos]).slice(0,30);
+ if(!E.length)return 'nessun errore da controllare';
+ let idx=[...new Set(A.reps.flatMap(r=>[r.start,r.key]))];if(idx.length<6){const n=frames.length;idx=[...new Set([...idx,...Array.from({length:8},(_,i)=>Math.round(i*(n-1)/7))])].sort((a,b)=>a-b)}idx=idx.slice(0,12);
+ const parts=[{text:`Sei l'assistente di Morgana, personal trainer. Guarda questi fotogrammi di "${P.esercizio}" (vista ${P.vista}).
+ERRORI POSSIBILI (scegli solo tra questi):
+${E.map((e,i)=>`${i+1}. ${e}`).join('\n')}
+CORREZIONI DI MORGANA (scegli solo tra queste):
+${C.map((c,i)=>`C${i+1}. ${c}`).join('\n')}
+Segnala SOLO gli errori chiaramente visibili in almeno un fotogramma, ognuno con la correzione più adatta dall'elenco. Non inventare niente, non aggiungere testi. Certezza onesta da 0 a 1.
+Rispondi solo con JSON: {"errori":[{"errore":1,"correzione":1,"tempo":0.0,"punto":{"x":0.5,"y":0.5},"certezza":0.0}]} (tempo = uno dei tempi forniti, punto = zona dell'errore 0-1).`}];
+ for(const i of idx){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}
+ const R=await gemini(parts);const times=idx.map(i=>frames[i].t);let n=0,dub=0;
+ (R.errori||[]).forEach(e=>{const ei=(+e.errore||0)-1,ci=(+e.correzione||0)-1;const er=E[ei];if(!er||!isFinite(+e.tempo))return;const pair=D.visive.find(v=>v[0]===er);const co=pair?pair[1]:C[ci];if(!co)return;if((+e.certezza||0)<0.6){dub++;return}applyError({titolo:er,correzione:co,tempo:nearest(+e.tempo,times),punto:e.punto,rep_migliore:null});n++});
  return n?`${n} errore/i segnalato/i${dub?', '+dub+' dubbi scartati':''}`:(dub?`nessun errore certo (${dub} dubbi scartati)`:'nessun errore visibile')}
 
 /* ---------- export ---------- */
