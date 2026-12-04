@@ -245,11 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js?v=2026-12-04.8"></script>
-<script src="pose.js?v=2026-12-04.8"></script>
+<script src="libreria.js?v=2026-12-04.9"></script>
+<script src="pose.js?v=2026-12-04.9"></script>
 <script>
 "use strict";
-const APPV='2026-12-04.8';
+const APPV='2026-12-04.9';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -514,11 +514,11 @@ function renderPanel(){if(!P)return;renderTabs();const el=$('#panel');const inFz
   (list.length?list.map(x=>`<div class="item"><div class="hd"><b>${x.fz?esc(fzName(x.fz)):fmt(x.start)+' → '+fmt(x.end)}</b>${aiBadge(x)}${x.ai&&!x.lib?'<span class="badge err">frase non dalla tua libreria</span>':''}</div><textarea data-f="text" data-id="${x.id}" rows="2">${esc(x.text)}</textarea>${x.fz?'':timeRow(x)}<div class="row">${okBtn(x)}<button class="btn sm" data-act="goto" data-id="${x.id}">${ico('eye')}Vai</button><button class="btn sm ghost" data-act="delCap" data-id="${x.id}">${ico('trash')}Elimina</button></div></div>`).join(''):'<p class="mut small">Ancora nessuna scritta.</p>')}
  else if(TAB==='segni'){const list=[...P.marks];el.innerHTML=`<p class="small mut" style="margin:0">Disegna direttamente sul video con gli strumenti sotto il player. Sul video un segno resta visibile per il tempo indicato; su uno stop immagine resta per tutto lo stop.</p>`+(list.length?list.map(m=>`<div class="item ${m.id===SEL?'sel':''}"><div class="hd"><span style="width:14px;height:14px;border-radius:50%;background:${COL[m.color]};border:1px solid var(--line)"></span><b>${esc(TOOLS.find(t=>t[0]===m.type)?.[2]||m.type)}${m.type==='angolo'&&m.pts.length===3?' · '+Math.round(angleDeg(...m.pts.map(q=>[q[0]*W,q[1]*H])))+'°':''}${m.text?' · '+esc(m.text):''}</b>${aiBadge(m)}</div><div class="small mut">${m.fz?esc(fzName(m.fz)):''}</div>${m.fz?'':timeRow(m)}<div class="row">${okBtn(m)}<button class="btn sm" data-act="gotoM" data-id="${m.id}">${ico('eye')}Vai</button><button class="btn sm ghost" data-act="delM" data-id="${m.id}">${ico('trash')}Elimina</button></div></div>`).join(''):'<p class="mut small">Nessun segno: scegli uno strumento e disegna sul video.</p>')}
  else if(TAB==='stop'){const list=[...P.freezes].sort((a,b)=>a.t-b.t);
-  el.innerHTML=`<div class="card"><p class="small mut" style="margin-top:0">Il video si ferma su questo fotogramma per qualche secondo con bordo e scritta ERRORE (rosso) o CORRETTO (verde). Per la versione corretta puoi usare una ripetizione fatta bene, la tua foto di riferimento o un'immagine.</p><div class="row"><button class="btn pri" data-act="fzErr">${ico('plus')}Stop errore qui</button><button class="btn" data-act="fzOk">${ico('plus')}Stop corretto qui</button></div></div>`+
+  el.innerHTML=`<div class="card"><p class="small mut" style="margin-top:0">Il video si ferma su questo fotogramma per qualche secondo con bordo e scritta ERRORE (rosso) o CORRETTO (verde). Per la versione corretta puoi usare una ripetizione fatta bene, la tua foto di riferimento o un'immagine.</p><div class="row"><button class="btn pri" data-act="fzErr">${ico('plus')}Stop errore qui</button><button class="btn" data-act="fzOk">${ico('plus')}Stop corretto qui</button><button class="btn" data-act="fzCmp">${ico('plus')}Confronto affiancato</button></div><p class="small mut" style="margin:8px 0 0">Confronto: vai sul fotogramma sbagliato e tocca il pulsante, poi nel riquadro scegli il fotogramma giusto con "Giusto = fotogramma attuale".</p></div>`+
   (list.length?list.map(f=>`<div class="item"><div class="hd"><span class="badge ${f.kind==='errore'?'err':'ok'}">${KIND[f.kind].t}</span><b>a ${fmt(f.t)}</b>${aiBadge(f)}</div>
   <div class="row small"><span class="mut">Durata</span><input type="number" step="0.5" min="0.5" max="10" data-ff="d" data-id="${f.id}" value="${f.d}" style="width:84px;min-height:36px"><span class="mut">s</span>
   <select data-ff="kind" data-id="${f.id}" style="width:auto;min-height:36px"><option value="errore" ${f.kind==='errore'?'selected':''}>Errore</option><option value="corretto" ${f.kind==='corretto'?'selected':''}>Corretto</option><option value="guida" ${f.kind==='guida'?'selected':''}>Come si fa</option>${f.kind==='confronto'?'<option value="confronto" selected>Confronto affiancato</option>':''}</select></div>
-  ${f.kind==='confronto'?`<label class="small mut">Errore (sotto l'immagine sinistra)</label><input type="text" data-ft="errTxt" data-id="${f.id}" value="${esc(f.errTxt||'')}"><label class="small mut">Correzione (sotto l'immagine destra)</label><input type="text" data-ft="okTxt" data-id="${f.id}" value="${esc(f.okTxt||'')}">`:''}<div class="small mut">Immagine: ${f.src==='img'?'foto/immagine caricata':'fotogramma a '+fmt(f.srcT??f.t)} · ${P.marks.filter(m=>m.fz===f.id).length} segni · ${P.captions.filter(c=>c.fz===f.id).length} scritte</div>
+  ${f.kind==='confronto'&&Math.abs((f.srcA??0)-(f.srcB??0))<0.01?'<p class="small" style="color:#c2241b;margin:0">Il lato giusto usa ancora lo stesso fotogramma: vai su una ripetizione fatta bene e tocca "Giusto = fotogramma attuale".</p>':''}${f.kind==='confronto'?`<div class="row"><button class="btn sm" data-act="cmpA" data-id="${f.id}">Sbagliato = fotogramma attuale</button><button class="btn sm" data-act="cmpB" data-id="${f.id}">Giusto = fotogramma attuale</button></div><label class="small mut">Errore (sotto l'immagine sinistra)</label><input type="text" data-ft="errTxt" data-id="${f.id}" value="${esc(f.errTxt||'')}"><label class="small mut">Correzione (sotto l'immagine destra)</label><input type="text" data-ft="okTxt" data-id="${f.id}" value="${esc(f.okTxt||'')}">`:''}<div class="small mut">Immagine: ${f.src==='img'?'foto/immagine caricata':'fotogramma a '+fmt(f.srcT??f.t)} · ${P.marks.filter(m=>m.fz===f.id).length} segni · ${P.captions.filter(c=>c.fz===f.id).length} scritte</div>
   <div class="row">${okBtn(f)}<button class="btn sm pri" data-act="fzOpen" data-id="${f.id}">${ico('eye')}Apri e disegna</button><button class="btn sm" data-act="fzFrame" data-id="${f.id}" title="Usa il fotogramma attuale come immagine">Usa fotogramma attuale</button>${f.kind==='corretto'?`<button class="btn sm" data-act="fzRef" data-id="${f.id}">${ico('image')}Foto riferimento</button><label class="btn sm" for="fzUp-${f.id}">${ico('image')}Carica</label><input type="file" accept="image/*" hidden id="fzUp-${f.id}" data-up="${f.id}">`:''}<button class="btn sm ghost" data-act="fzDel" data-id="${f.id}">${ico('trash')}</button></div></div>`).join(''):'<p class="mut small">Nessuno stop immagine.</p>')}
  else if(TAB==='ai')renderAI(el);
  else renderExport(el)}
@@ -540,10 +540,12 @@ $('#panel').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(a==='goto'){const c=P.captions.find(x=>x.id===id);if(c){if(c.fz)enterFz(P.freezes.find(f=>f.id===c.fz));else seek(c.start)}return}
  if(a==='gotoM'){const m=P.marks.find(x=>x.id===id);if(m){SEL=m.id;if(m.fz)enterFz(P.freezes.find(f=>f.id===m.fz));else seek(m.start);TOOL='sposta';renderTools();renderPanel()}return}
  if(a==='delM'){delMark(id);return}
+ if(a==='fzCmp'){if(inFz){toast('Esci prima dallo stop attuale');return}snap();const lm=poseLmAt(t);const fc=confronto(lm,+t.toFixed(3),lm,+t.toFixed(3),'',P.skelOnly,'',false);save();renderTL();renderPanel();await enterFz(fc);toast('Confronto creato: ora scegli il fotogramma giusto');return}
  if(a==='fzErr'||a==='fzOk'){if(inFz){toast('Esci prima dallo stop attuale');return}snap();const kind=a==='fzErr'?'errore':'corretto';let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt+=0.001;const f={id:uid(),t:tt,srcT:tt,d:S.fz,kind,src:'video',ai:false,ok:true};
   if(kind==='corretto'){const ref=await get('ref:'+P.esercizio);if(ref){f.src='img';f.img=ref}}P.freezes.push(f);save();renderTL();await enterFz(f);toast(kind==='corretto'&&f.src==='img'?'Stop corretto con la tua foto di riferimento':'Stop aggiunto: disegna i segni');return}
  const f=P.freezes.find(x=>x.id===id);
  if(a==='fzOpen'&&f){enterFz(f);return}
+ if((a==='cmpA'||a==='cmpB')&&f){if(inFz){toast('Esci dallo stop e vai sul fotogramma da usare');return}snap();setCmpSide(f,a==='cmpA'?0:1,+t.toFixed(3),poseLmAt(t),P.skelOnly);save();renderPanel();await enterFz(f);toast(a==='cmpA'?'Lato sbagliato aggiornato':'Lato giusto aggiornato');return}
  if(a==='fzFrame'&&f){snap();f.src='video';f.srcT=+t.toFixed(3);delete f.img;IMG.delete(f.id);save();enterFz(f);toast('Immagine aggiornata');return}
  if(a==='fzRef'&&f){const ref=await get('ref:'+P.esercizio);if(!ref){toast('Nessuna foto di riferimento: aggiungila in Libreria');return}snap();f.src='img';f.img=ref;IMG.delete(f.id);save();enterFz(f);return}
  if(a==='fzDel'&&f){snap();P.freezes=P.freezes.filter(x=>x.id!==id);P.marks=P.marks.filter(m=>m.fz!==id);P.captions=P.captions.filter(c=>c.fz!==id);IMG.delete(id);if(PL.fz&&PL.fz.id===id){PL.mode='video';PL.fz=null;uiFz()}save();renderTL();renderPanel();return}
@@ -704,9 +706,13 @@ function cropBox(lm,only,k){const ids=(only&&only.length?only.concat([0,7,8]):lm
  const box={x:k*0.5+0.015,y:0.1,w:0.47,h:0.68};const sc=Math.min(box.w*W/(r.w*W),box.h*H/(r.h*H));const dw=r.w*W*sc/W,dh=r.h*H*sc/H;
  r.d={x:box.x+(box.w-dw)/2,y:box.y+(box.h-dh)/2,w:dw,h:dh};return r}
 function mapLm(lm,r){return lm.map(p=>[r.d.x+(p[0]-r.x)/r.w*r.d.w,r.d.y+(p[1]-r.y)/r.h*r.d.h,p[2],p[3]])}
-function confronto(lmA,tA,lmB,tB,txt,OL,errTxt){const ra=cropBox(lmA,OL,0),rb=cropBox(lmB,OL,1);const fc={id:uid(),t:uniqT(tA+0.002),srcA:tA,srcB:tB,ra,rb,d:Math.max(S.fz,3),kind:'confronto',src:'video',errTxt:errTxt||'',okTxt:txt,ai:true,ok:false};P.freezes.push(fc);
- P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lmA,ra),color:'rosso',pts:[],fz:fc.id,ai:true,ok:false});P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lmB,rb),color:'verde',pts:[],fz:fc.id,ai:true,ok:false});
- }
+function confronto(lmA,tA,lmB,tB,txt,OL,errTxt,ai=true){const fc={id:uid(),t:uniqT(tA+0.002),d:Math.max(S.fz,3),kind:'confronto',src:'video',errTxt:errTxt||'',okTxt:txt||'',ai,ok:!ai};P.freezes.push(fc);
+ setCmpSide(fc,0,tA,lmA,OL);setCmpSide(fc,1,tB,lmB,OL);return fc}
+// imposta un lato del confronto (0 = esecuzione della cliente, 1 = corretta) con fotogramma e sagoma
+function setCmpSide(fc,k,t,lm,OL){const key=k?'srcB':'srcA',rk=k?'rb':'ra';fc[key]=t;P.marks=P.marks.filter(m=>!(m.fz===fc.id&&m.side===k));
+ if(lm){fc[rk]=cropBox(lm,OL,k);P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lm,fc[rk]),color:k?'verde':'rosso',pts:[],fz:fc.id,side:k,ai:fc.ai,ok:fc.ok})}
+ else fc[rk]=cropBox([],null,k);IMG.delete(fc.id)}
+function poseLmAt(t){const F=P.pose;if(!F||!F.length)return null;const f=F.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);return Math.abs(f.t-t)<0.15?(f.raw||f.lm):null}
 // interpreta le correzioni scritte da Morgana: collega ogni frase a una misura dell'esercizio, il resto diventa correzione visiva
 async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome:x.r.nome,errore:x.r.err,correzione:x.r.ok}));
  const parti=txt.split(/[;\n]+|\.\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);
@@ -721,7 +727,7 @@ Rispondi solo con JSON: {"regole":[{"id":"","errore":"","correzione":""}],"altri
  const out={regole:[],altri:[]};parti.forEach(p=>{const W1=new Set(kw(p));let best=null,bs=0,bn=0;regole.forEach(r=>{const W2=new Set(kw(r.nome+' '+r.errore+' '+r.correzione));let n=0;W1.forEach(w=>{if(W2.has(w))n++});if(n>bn){bn=n;bs=n/(W1.size||1);best=r}});
   const frase=p[0].toUpperCase()+p.slice(1);if(best&&bn>=1&&bs>=0.34)out.regole.push({id:best.id,errore:frase,correzione:best.correzione});else out.altri.push({errore:frase,correzione:''})});return out}
 async function manualVisual(items,frames,A,OL){let found=0;const keys=A.reps.length?[...new Set(A.reps.flatMap(r=>[r.start,Math.round((r.start+r.key)/2),r.key]))].slice(0,15):[0,Math.floor(frames.length/2)];
- let R=null;if(S.key){try{const parts=[{text:`Guarda questi fotogrammi di "${P.esercizio}". Morgana ha indicato questi errori della cliente:\n${items.map((it,i)=>`${i+1}. ${it.errore}`).join('\n')}\nPer ognuno indica il fotogramma in cui si vede meglio e la zona del corpo. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"punto":{"x":0.5,"y":0.5}}]} (tempo = uno dei tempi forniti, punto 0-1).`}];
+ let R=null;if(S.key){try{const parts=[{text:`Guarda questi fotogrammi di "${P.esercizio}". Morgana ha indicato questi errori della cliente:\n${items.map((it,i)=>`${i+1}. ${it.errore}`).join('\n')}\nPer ognuno indica il fotogramma in cui si vede meglio, la zona del corpo e, se esiste, un fotogramma in cui lo stesso punto è eseguito bene (stessa fase del movimento), altrimenti null. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"tempo_corretto":null,"punto":{"x":0.5,"y":0.5}}]} (tempi = tra quelli forniti, punto 0-1).`}];
   for(const i of keys){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}R=await gemini(parts)}catch(e){}}
  const times=keys.map(i=>frames[i].t);
  items.forEach((it,i)=>{const g=R&&(R.errori||[]).find(e=>+e.numero===i+1);const t=g&&isFinite(+g.tempo)?nearest(+g.tempo,times):frames[keys[Math.min(1,keys.length-1)]].t;if(g)found++;
@@ -729,7 +735,9 @@ async function manualVisual(items,frames,A,OL){let found=0;const keys=A.reps.len
   const fe=mk({t:uniqT(t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);P.marks.push(mk({type:'skel',only:OL,lm,color:'rosso',pts:[],fz:fe.id}));
   if(g&&g.punto&&isFinite(+g.punto.x)){const x=clamp(+g.punto.x,0,1),y=clamp(+g.punto.y,0,1);P.marks.push(mk({type:'cerchio',pts:[[x,y],[x+0.07*Math.min(W,H)/W,y]],color:'rosso',fz:fe.id}))}
   P.captions.push(mk({fz:fe.id,text:it.errore,lib:true}));
-  if(it.correzione){const fo=mk({t:uniqT(t+0.001),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,{lm},A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:it.correzione,lib:true}))}});
+  const tb=g&&g.tempo_corretto!=null&&isFinite(+g.tempo_corretto)?nearest(+g.tempo_corretto,times):null;const fb=tb!=null?frames.reduce((a,b)=>Math.abs(b.t-tb)<Math.abs(a.t-tb)?b:a):null;const lmB=fb?(fb.raw||fb.lm):lm;
+  if(it.correzione){const fo=mk({t:uniqT(t+0.001),srcT:fb?fb.t:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:lmB,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,{lm:lmB},A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:it.correzione,lib:true}))}
+  confronto(lm,f.t,lmB,fb?fb.t:f.t,it.correzione||'',OL,it.errore)});
  return `${items.length} correzioni scritte da te${S.key?` (${found} trovate nel video da Gemini, le altre a metà ripetizione: controlla il momento)`:', messe a metà ripetizione: controlla il momento'}`}
 
 async function visualCheck(D,frames,A){const ex=exFind(P.esercizio),ph=phrases(ex);const uq=a=>a.filter((x,i)=>x&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
