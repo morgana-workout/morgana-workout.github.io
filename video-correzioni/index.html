@@ -226,7 +226,7 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
       <div><label class="f" for="sCapY">Altezza scritte (più a destra = più in basso)</label><input type="range" id="sCapY" min="60" max="92" step="1" style="width:100%"></div>
     </div>
   </div>
-  <p class="small mut" style="margin-top:14px">I progetti e i video restano in questo browser. Per sicurezza salva una copia dei progetti importanti dalla scheda Esporta.</p>
+  <p class="small mut" style="margin-top:14px">Versione app: <b id="appv"></b>. I progetti e i video restano in questo browser. Per sicurezza salva una copia dei progetti importanti dalla scheda Esporta.</p>
 </div></section>
 
 <!-- SHEET / TOAST -->
@@ -245,10 +245,11 @@ details.ph summary{cursor:pointer;font-weight:500;color:var(--blu2);padding:4px 
 <video id="V" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 <video id="V2" playsinline muted preload="auto" style="position:fixed;left:-20px;top:0;width:2px;height:2px;opacity:0;pointer-events:none"></video>
 
-<script src="libreria.js"></script>
-<script src="pose.js"></script>
+<script src="libreria.js?v=2026-12-04.8"></script>
+<script src="pose.js?v=2026-12-04.8"></script>
 <script>
 "use strict";
+const APPV='2026-12-04.8';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2,10);
@@ -323,7 +324,7 @@ $('#libReset').onclick=async()=>{if(await ask('Ripristinare la libreria original
 function fileToDataURL(f,max){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.9))};im.onerror=rej;im.src=URL.createObjectURL(f)})}
 
 /* ---------- impostazioni ---------- */
-function fillSettings(){$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sFz').value=S.fz;$('#sSeg').value=S.seg;$('#sCap').value=S.cap;$('#sCapY').value=S.capY}
+function fillSettings(){$('#appv').textContent=APPV;$('#sKey').value=S.key;$('#sModel').value=S.model;$('#sFz').value=S.fz;$('#sSeg').value=S.seg;$('#sCap').value=S.cap;$('#sCapY').value=S.capY}
 ['sKey','sModel','sFz','sSeg','sCap','sCapY'].forEach(id=>$('#'+id).addEventListener('input',()=>{S.key=$('#sKey').value.trim();S.model=$('#sModel').value;S.fz=+$('#sFz').value||2.5;S.seg=+$('#sSeg').value||3;S.cap=+$('#sCap').value;S.capY=+$('#sCapY').value;saveS()}));
 $('#sTest').onclick=async()=>{$('#sTestOut').textContent='Provo…';try{await gemini([{text:'Rispondi solo con il JSON {"ok":true}'}]);$('#sTestOut').textContent='Funziona ✓'}catch(e){$('#sTestOut').textContent=e.message}};
 
@@ -333,11 +334,11 @@ async function renderProjects(){PROJ=(await get('projects'))||[];$('#pcount').te
 $('#plist').innerHTML=PROJ.length?PROJ.sort((a,b)=>b.updated-a.updated).map(p=>`<div class="card pcard" data-open="${esc(p.id)}">${p.thumb?`<img src="${esc(p.thumb)}" alt="">`:'<div class="ph"></div>'}<div style="flex:1"><b style="font-weight:600">${esc(p.cliente||'Senza nome')}</b><div class="small mut">${esc(p.esercizio||'Esercizio da scegliere')}</div><div class="small mut">${new Date(p.updated).toLocaleDateString('it-IT')}</div><div style="margin-top:4px">${p.todo?`<span class="badge todo">${p.todo} da verificare</span>`:'<span class="badge ok">tutto verificato</span>'}</div></div><button class="btn sm ghost" data-delp="${esc(p.id)}" title="Elimina">${ico('trash')}</button></div>`).join(''):'<p class="mut">Ancora nessun progetto: carica il primo video qui sopra.</p>'}
 $('#plist').addEventListener('click',async e=>{const d=e.target.closest('[data-delp]');if(d){e.stopPropagation();if(await ask('Eliminare il progetto e il suo video da questo dispositivo?','Elimina')){const id=d.dataset.delp;PROJ=PROJ.filter(p=>p.id!==id);await put('projects',PROJ);await del('p:'+id);await del('v:'+id);renderProjects()}return}const o=e.target.closest('[data-open]');if(o)openProject(o.dataset.open)});
 const VISTE=['Laterale','Frontale','Posteriore','45°'];
-$('#fileNew').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let vista='Laterale';
+$('#fileNew').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let vista='';
 openSheet(`<h3 style="font-size:18px">Nuova video correzione</h3><p class="small mut" style="margin:4px 0 0">${esc(f.name)} · ${(f.size/1048576).toFixed(1)} MB</p>
 <label class="f">Cliente</label><input type="text" id="nC" placeholder="Nome della cliente">
 <label class="f">Esercizio</label><input type="text" id="nE" list="exList" placeholder="Scegli o lascia vuoto: lo riconosce l'AI"><datalist id="exList">${LIB.map(x=>`<option value="${esc(x.n)}">`).join('')}</datalist>
-<label class="f">Vista di ripresa</label><div class="seg" id="nV">${VISTE.map(v=>`<button type="button" data-s="v:${v}" class="${v===vista?'on':''}">${v}</button>`).join('')}</div>
+<label class="f">Vista di ripresa</label><div class="seg" id="nV"><button type="button" data-s="v:" class="on">Consigliata</button>${VISTE.map(v=>`<button type="button" data-s="v:${v}" class="${v===vista?'on':''}">${v}</button>`).join('')}</div>
 <div class="row" style="justify-content:flex-end;margin-top:18px"><button class="btn" data-s="x">Annulla</button><button class="btn pri" data-s="ok">Crea e apri</button></div>`,async(a,b)=>{
  if(a.startsWith('v:')){vista=a.slice(2);document.querySelectorAll('#nV button').forEach(x=>x.classList.toggle('on',x===b));return}
  if(a==='x')return closeSheet();
@@ -500,7 +501,7 @@ cv.addEventListener('pointerup',()=>{if(!P)return;
 const TABS=[['scritte','Scritte'],['segni','Segni'],['stop','Stop immagine'],['ai','Automatico'],['esporta','Esporta']];
 function renderTabs(){const n={scritte:P.captions.filter(x=>x.ai&&!x.ok).length,segni:P.marks.filter(x=>x.ai&&!x.ok).length,stop:P.freezes.filter(x=>x.ai&&!x.ok).length};$('#tabs').innerHTML=TABS.map(([k,t])=>`<button data-tab="${k}" class="${TAB===k?'on':''}">${t}${n[k]?`<span class="n">${n[k]}</span>`:''}</button>`).join('')}
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){TAB=b.dataset.tab;renderTabs();renderPanel()}});
-function renderEditor(){$('#edTitle').textContent=(P.cliente||'Cliente')+' · '+(P.esercizio||'esercizio da scegliere');$('#edSub').textContent='Vista '+(P.vista||'').toLowerCase();renderTools();renderTL();renderTabs();renderPanel();renderTodo();uiFz()}
+function renderEditor(){$('#edTitle').textContent=(P.cliente||'Cliente')+' · '+(P.esercizio||'esercizio da scegliere');$('#edSub').textContent='Vista '+(P.vista?P.vista.toLowerCase():'consigliata'+(POSE.R[P.esercizio]?' ('+POSE.R[P.esercizio].vista.toLowerCase()+')':''));renderTools();renderTL();renderTabs();renderPanel();renderTodo();uiFz()}
 function fzName(id){const f=P.freezes.find(x=>x.id===id);return f?`stop ${KIND[f.kind].t.toLowerCase()} ${fmt(f.t)}`:''}
 const okBtn=x=>x.ai&&!x.ok?`<button class="btn sm pri" data-act="ok" data-id="${x.id}">${ico('ok')}Verificato</button>`:'';
 const aiBadge=x=>x.ai?(x.ok?'<span class="badge ok">AI · verificato</span>':`<span class="badge todo">AI · da verificare</span>`):'';
@@ -521,7 +522,7 @@ function renderPanel(){if(!P)return;renderTabs();const el=$('#panel');const inFz
   <div class="row">${okBtn(f)}<button class="btn sm pri" data-act="fzOpen" data-id="${f.id}">${ico('eye')}Apri e disegna</button><button class="btn sm" data-act="fzFrame" data-id="${f.id}" title="Usa il fotogramma attuale come immagine">Usa fotogramma attuale</button>${f.kind==='corretto'?`<button class="btn sm" data-act="fzRef" data-id="${f.id}">${ico('image')}Foto riferimento</button><label class="btn sm" for="fzUp-${f.id}">${ico('image')}Carica</label><input type="file" accept="image/*" hidden id="fzUp-${f.id}" data-up="${f.id}">`:''}<button class="btn sm ghost" data-act="fzDel" data-id="${f.id}">${ico('trash')}</button></div></div>`).join(''):'<p class="mut small">Nessuno stop immagine.</p>')}
  else if(TAB==='ai')renderAI(el);
  else renderExport(el)}
-$('#panel').addEventListener('input',e=>{const t=e.target;const id=t.dataset.id;if(!id)return;
+$('#panel').addEventListener('input',e=>{const t=e.target;if(t.id==='auTxt'){P.manualTxt=t.value;save();return}const id=t.dataset.id;if(!id)return;
  if(t.dataset.ft){const f=P.freezes.find(x=>x.id===id);if(f){f[t.dataset.ft]=t.value;save()}return}
  if(t.dataset.f==='text'){const c=P.captions.find(x=>x.id===id);if(c){c.text=t.value;if(c.ai)c.lib=libScore(c.text,exFind(P.esercizio))>=0.6||!c.ai;save()}}
 });
@@ -550,6 +551,7 @@ $('#panel').addEventListener('click',async e=>{const b=e.target.closest('[data-a
  if(a==='auto'){P.esercizio=($('#auEx')||{}).value?.trim()||P.esercizio;if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');return}autoGenera();return}
  if(a==='skel'){P.showSkel=!P.showSkel;save();renderPanel();return}
  if(a==='guide'){P.showGuide=!P.showGuide;save();renderPanel();return}
+ if(a==='autoManual'){P.manualTxt=($('#auTxt')||{}).value||'';if(!P.manualTxt.trim()){toast('Scrivi prima cosa vuoi correggere');return}save();autoGenera(P.manualTxt);return}
  if(a==='setV'){P.vista=b.dataset.v;save();renderEditor();toast('Vista salvata: tocca Genera per aggiornare il video');return}
  if(a==='setEx'){P.esercizio=$('#aiEx').value.trim();if(P.esercizio&&!exFind(P.esercizio)){toast('Scegli un esercizio dall\'elenco');P.esercizio='';return}P.vista=$('#aiV').value;save();renderEditor();toast('Salvato');return}
  if(a==='useAiEx'){P.esercizio=P.ai.esercizio;save();renderEditor();return}
@@ -575,7 +577,7 @@ async function analizza(){if(!S.key){toast('Prima inserisci la chiave Gemini in 
   for(let i=0;i<n;i++){const t=a+i*step;aiStatus(`Preparo i fotogrammi ${i+1}/${n}…`);const c=await grab(t,512);frames.push({t:+t.toFixed(2),d:c.toDataURL('image/jpeg',.72).split(',')[1]})}
   const ex=exFind(P.esercizio);
   const libTxt=ex?`ESERCIZIO SCELTO DALLA COACH: ${ex.n}\nPOSIZIONAMENTO: ${ex.p}\nMOVIMENTO: ${ex.m}\nERRORI TIPICI: ${ex.e}\nCORREZIONI RICORRENTI DELLA COACH: ${ex.r||'—'}`:'ESERCIZIO NON SCELTO: riconoscilo tra quelli in elenco.';
-  const prompt=`Sei l'assistente di Morgana, personal trainer. Analizzi l'esecuzione di un esercizio di una sua cliente da una sequenza di fotogrammi dello stesso video (vista ${P.vista||'non indicata'}), in ordine di tempo, ciascuno con il suo tempo in secondi.
+  const prompt=`Sei l'assistente di Morgana, personal trainer. Analizzi l'esecuzione di un esercizio di una sua cliente da una sequenza di fotogrammi dello stesso video (vista ${P.vista||(POSE.R[P.esercizio]||{}).vista||'non indicata'}), in ordine di tempo, ciascuno con il suo tempo in secondi.
 ${libTxt}
 ELENCO ESERCIZI IN LIBRERIA: ${LIB.map(x=>x.n).join(' | ')}
 
@@ -639,19 +641,22 @@ function renderExport(el){const n=unverified().length;
 function autoCard(D,AU){const opts=LIB.map(x=>x.n).filter(n=>POSE.R[n]);const nR=D?POSE.rulesFor(P.esercizio,{s:0},RULES_OVER).length:0;
  return `<div class="card"><h3 style="font-size:16px">${ico('spark','style="vertical-align:-3px"')} Video automatico</h3><p class="small mut">L'app segue spalle, gomiti, anche, ginocchia e caviglie a ogni fotogramma, misura ogni ripetizione, la confronta con i tuoi range e monta da sola stop ERRORE e CORRETTO con linee, figura corretta e valori. Gira sul telefono: gratis e il video non esce dal dispositivo.</p>
  <label class="f">Esercizio</label><select id="auEx" data-auto="1">${opts.map(n=>`<option ${n===P.esercizio?'selected':''}>${esc(n)}</option>`).join('')}${P.esercizio&&!D?`<option selected value="${esc(P.esercizio)}">${esc(P.esercizio)} (senza regole automatiche)</option>`:''}</select>
- <label class="f">Vista di ripresa</label><div class="seg">${VISTE.map(v=>`<button type="button" data-act="setV" data-v="${v}" class="${v===P.vista?'on':''}">${v}</button>`).join('')}</div>${D&&P.vista&&D.vista!==P.vista?`<p class="small" style="color:#c2241b;margin:6px 0 0">Per questo esercizio le misure sono pensate per la vista ${esc(D.vista.toLowerCase())}: con la vista ${esc(P.vista.toLowerCase())} alcune misure possono risultare meno precise.</p>`:''}
+ <label class="f">Vista di ripresa</label><div class="seg"><button type="button" data-act="setV" data-v="" class="${!P.vista?'on':''}">Consigliata${D?' ('+esc(D.vista.toLowerCase())+')':''}</button>${VISTE.map(v=>`<button type="button" data-act="setV" data-v="${v}" class="${v===P.vista?'on':''}">${v}</button>`).join('')}</div>${D&&P.vista&&D.vista!==P.vista?`<p class="small" style="color:#c2241b;margin:6px 0 0">Per questo esercizio le misure sono pensate per la vista ${esc(D.vista.toLowerCase())}: con la vista ${esc(P.vista.toLowerCase())} alcune misure possono risultare meno precise.</p>`:''}
  ${D?`<p class="small mut" style="margin:6px 0 0">Ripresa consigliata: <b>${esc(D.vista.toLowerCase())}</b>, cliente intera e telefono fermo. ${nR?nR+' misure automatiche (modificabili in Libreria)':'Nessuna misura automatica: per questo esercizio controlla Gemini'} + controllo visivo Gemini sugli errori della tua libreria${S.key?'':' (serve la chiave in Impostazioni)'}.</p>`:'<p class="small" style="color:#c2241b">Per questo esercizio non ci sono ancora regole: usa l\'analisi solo Gemini qui sotto.</p>'}
+ <label class="f">Correzioni a mano (facoltativo)</label><textarea id="auTxt" rows="3" placeholder="Es. a metà ripetizione allarga i gomiti; busto che dondola; peso sui talloni">${esc(P.manualTxt||'')}</textarea>
+ <p class="small mut" style="margin:4px 0 0">Scrivi tu cosa correggere: l'app lo collega alle misure e alla sagoma e crea gli stop solo per queste correzioni.</p>
+ <div class="row" style="margin-top:10px"><button class="btn" id="auMan" data-act="autoManual">${ico('spark')}Crea dalle mie indicazioni</button></div>
  <div class="row" style="margin-top:12px"><button class="btn pri" id="auGo" data-act="auto">${ico('spark')}${AU?'Rigenera':'Genera video automatico'}</button>${P.pose?`<button class="btn sm" data-act="skel">${P.showSkel?'Nascondi':'Mostra'} scheletro nel video</button>`:''}${P.guide&&P.guide.length?`<button class="btn sm" data-act="guide">${P.showGuide?'Nascondi':'Mostra'} linee guida nel video</button>`:''}</div>
  <p class="small" id="aiSt" style="color:var(--blu);min-height:20px;margin:10px 0 0"></p></div>`+
- (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.visive?`<p class="small mut" style="margin:10px 0 0">Controllo visivo Gemini: ${esc(AU.visive)}</p>`:''}</div>`:'')}
+ (AU?`<div class="card"><h3 style="font-size:15px">Analisi cinematica · ${AU.reps} ripetizioni</h3><div style="display:grid;gap:8px;margin-top:8px">${AU.righe.map(r=>`<div style="border-top:1px solid var(--line);padding-top:8px"><div class="row" style="justify-content:space-between"><b style="font-weight:600;font-size:14px">${esc(r.nome)}</b><span class="badge ${r.incerta?'':r.fail?'err':'ok'}">${r.incerta?'non misurabile':r.fail?'fuori range':'nel range'}</span></div><div class="small mut">Range: ${esc(r.range)} · per ripetizione: ${r.valori.map((v,i)=>`R${i+1} ${esc(v)}`).join(' · ')}</div><div class="small mut">${r.num?'Valore mostrato nel video (piano sagittale, errore tipico ±5°)':'Stima interna: nel video solo la correzione, senza numeri'}</div></div>`).join('')}</div>${AU.manuale?`<p class="small" style="margin:10px 0 0"><b>Dalle tue indicazioni:</b> ${esc(AU.manuale)}</p>`:''}${AU.visive?`<p class="small mut" style="margin:6px 0 0">${AU.manuale?'Correzioni senza misura':'Controllo visivo Gemini'}: ${esc(AU.visive)}</p>`:''}</div>`:'')}
 function clearAI(){P.captions=P.captions.filter(x=>!(x.ai&&!x.ok));P.marks=P.marks.filter(x=>!(x.ai&&!x.ok));const rm=new Set(P.freezes.filter(x=>x.ai&&!x.ok).map(f=>f.id));P.freezes=P.freezes.filter(f=>!rm.has(f.id));P.marks=P.marks.filter(m=>!rm.has(m.fz));P.captions=P.captions.filter(c=>!rm.has(c.fz));IMG.clear()}
 function uniqT(t){let tt=+t.toFixed(3);while(P.freezes.some(f=>Math.abs(f.t-tt)<0.0005))tt=+(tt+0.001).toFixed(3);return tt}
 const mk=(o)=>Object.assign({id:uid(),ai:true,ok:false},o);
-async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un esercizio con regole automatiche');return}if(PL.playing)stopPlay();const btn=$('#auGo');if(btn)btn.disabled=true;
+async function autoGenera(manual){if(typeof manual!=='string')manual='';const D=POSE.R[P.esercizio];if(!D){toast('Scegli un esercizio con regole automatiche');return}if(PL.playing)stopPlay();const btn=$('#auGo');if(btn)btn.disabled=true;
  try{const frames=await POSE.track(V2,seekV2,P.trim.a,P.trim.b,aiStatus);
   if(frames.length<8){toast('Non vedo bene la persona: serve la cliente intera nell\'inquadratura');aiStatus('');return}
-  aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER,P.vista);if(!A){toast('Analisi non riuscita');return}
-  snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames,P.vista);const OL=P.skelOnly;
+  aiStatus('Misuro le ripetizioni…');const A=POSE.analyze(P.esercizio,frames,W/H,RULES_OVER,P.vista||undefined);if(!A){toast('Analisi non riuscita');return}
+  snap();clearAI();P.pose=frames;P.showSkel=true;P.skelOnly=POSE.only(P.esercizio,frames,P.vista||undefined);const OL=P.skelOnly;
   P.reps=A.reps.map(r=>({inizio:frames[r.start].t,fondo:frames[r.key].t,fine:frames[r.end].t}));
   P.auto={quando:Date.now(),reps:A.reps.length,righe:A.res.map(x=>({nome:x.r.nome,range:POSE.rangeTxt(x.r),valori:x.per.map(p=>(p.q<0.5?'non visibile':(x.r.u==='°'?'≈':'')+POSE.fmtV(x.r,p.v))),fail:x.fail,incerta:x.incerta,num:x.num}))};
   const RW=f=>f&&f.raw?{t:f.t,lm:f.raw}:f;
@@ -661,7 +666,9 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
    P.marks.push(mk({type:'skel',only:OL,lm:f0.lm,color:'azzurro',thin:true,pts:[],fz:fg.id}));P.guide.forEach(g=>P.marks.push(mk(Object.assign({},g,{fz:fg.id}))));
    POSE.cues(P.esercizio,f0,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fg.id})));P.captions.push(mk({fz:fg.id,text:frase,lib:true}))}
   else P.captions.push(mk({fz:null,start:+P.trim.a.toFixed(2),end:+Math.min(P.trim.a+3.5,P.trim.b).toFixed(2),text:frase,lib:true}));
-  const fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3);
+  let fails=A.res.filter(x=>x.fail).sort((a,b)=>b.dev-a.dev).slice(0,3),altri=null;
+  if(manual){aiStatus('Leggo le tue indicazioni…');const M=await interpretManual(manual,A);fails=[];
+   M.regole.forEach(it=>{const x=A.res.find(z=>z.r.id===it.id);if(!x||x.incerta||fails.some(z=>z.r.id===it.id))return;fails.push(Object.assign({},x,{r:Object.assign({},x.r,{err:it.errore||x.r.err,ok:it.correzione||x.r.ok})}))});altri=M.altri}
   const ref=await get('ref:'+P.esercizio);
   for(const x of fails){const pw=x.per[x.worst],f=RW(frames[pw.i]),d=x.r.disegna(f,A.c,RW(pw.f0),x.r);
    const fe=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);
@@ -682,10 +689,12 @@ async function autoGenera(){const D=POSE.R[P.esercizio];if(!D){toast('Scegli un 
    else{fo.srcT=f.t;P.freezes.push(fo);(d.verde||[]).forEach(l=>P.marks.push(mk({type:'tratteggio',pts:l,color:'verde',fz:fo.id})));if(x.num)P.marks.push(mk({type:'box',text:`Da tenere: ${POSE.rangeTxt(x.r)}`,slot:0,color:'verde',pts:[[0.08,0.14]],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})))}
    P.captions.push(mk({fz:fo.id,text:x.r.ok,lib:true}));
    {const okF=x.okRep!=null?RW(frames[x.per[x.okRep].i]):null;const lmB=okF?okF.lm:(d.fix?POSE.fixedPose(f,A.c,d.fix):null);if(lmB)confronto(f.lm,f.t,lmB,okF?okF.t:f.t,x.r.ok,OL,x.r.err)}}
-  if(!fails.length&&A.reps.length){const f=RW(frames[A.reps[0].key]);const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
-  P.auto.visive='';if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
+  if(!manual&&!fails.length&&A.reps.length){const f=RW(frames[A.reps[0].key]);const fo=mk({t:uniqT(f.t),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm:f.lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,f,A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:'Esecuzione nel range, continua così',lib:true}))}
+  P.auto.visive='';
+  if(manual){if(altri&&altri.length){aiStatus('Cerco nel video le altre correzioni…');P.auto.visive=await manualVisual(altri,frames,A,OL)}P.auto.manuale=manual}
+  else if(S.key){aiStatus('Gemini controlla i punti che non si misurano…');try{P.auto.visive=await visualCheck(D,frames,A)}catch(e){P.auto.visive='non riuscito ('+e.message+')'}}
   else P.auto.visive='non fatto: manca la chiave Gemini';
-  aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
+  aiStatus('');save();renderEditor();TAB='ai';renderTabs();renderPanel();toast(manual?'Bozza pronta dalle tue indicazioni: verifica gli stop':fails.length?`Bozza pronta: ${fails.length} correzioni da verificare`:'Tutto nel range: bozza pronta')}
  catch(e){console.error(e);aiStatus('');toast(/fetch|import|network/i.test(String(e))?'Serve internet per scaricare il rilevatore la prima volta':'Errore: '+String(e.message||e).slice(0,120))}
  finally{const b=$('#auGo');if(b)b.disabled=false}}
 // ritaglio attorno alla sagoma e posizionamento nella metà (proporzioni originali, spazio sotto per la scritta)
@@ -698,12 +707,37 @@ function mapLm(lm,r){return lm.map(p=>[r.d.x+(p[0]-r.x)/r.w*r.d.w,r.d.y+(p[1]-r.
 function confronto(lmA,tA,lmB,tB,txt,OL,errTxt){const ra=cropBox(lmA,OL,0),rb=cropBox(lmB,OL,1);const fc={id:uid(),t:uniqT(tA+0.002),srcA:tA,srcB:tB,ra,rb,d:Math.max(S.fz,3),kind:'confronto',src:'video',errTxt:errTxt||'',okTxt:txt,ai:true,ok:false};P.freezes.push(fc);
  P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lmA,ra),color:'rosso',pts:[],fz:fc.id,ai:true,ok:false});P.marks.push({id:uid(),type:'skel',only:OL,lm:mapLm(lmB,rb),color:'verde',pts:[],fz:fc.id,ai:true,ok:false});
  }
+// interpreta le correzioni scritte da Morgana: collega ogni frase a una misura dell'esercizio, il resto diventa correzione visiva
+async function interpretManual(txt,A){const regole=A.res.map(x=>({id:x.r.id,nome:x.r.nome,errore:x.r.err,correzione:x.r.ok}));
+ const parti=txt.split(/[;\n]+|\.\s+/).map(x=>x.trim().replace(/\.$/,'')).filter(Boolean);
+ if(S.key){try{const R=await gemini([{text:`Sei l'assistente di Morgana, personal trainer. Esercizio: ${P.esercizio}. Morgana ha scritto le correzioni da mostrare alla cliente:
+«${txt}»
+MISURE AUTOMATICHE DISPONIBILI (id: nome | errore | correzione):
+${regole.map(r=>`- ${r.id}: ${r.nome} | ${r.errore} | ${r.correzione}`).join('\n')}
+Per ogni correzione scritta da Morgana: se corrisponde a una misura, mettila in "regole" con il suo id; altrimenti in "altri". Riscrivi "errore" e "correzione" in italiano corretto, brevi (massimo 60 caratteri), seconda persona, senza abbreviazioni, mantenendo esattamente il significato di Morgana e le sue parole dove possibile. Se Morgana non scrive la correzione, scrivila tu in modo semplice e coerente con l'errore. Non aggiungere correzioni che Morgana non ha scritto.
+Rispondi solo con JSON: {"regole":[{"id":"","errore":"","correzione":""}],"altri":[{"errore":"","correzione":""}]}`}]);
+  if(R&&(R.regole||R.altri))return{regole:(R.regole||[]).filter(r=>regole.some(q=>q.id===r.id)),altri:(R.altri||[]).filter(a=>a&&a.errore)}}catch(e){toast('Gemini non disponibile: collego le frasi da sola')}}
+ const STOP=new Set(['alto','alta','basso','bassa','ripetizione','ripetizioni','meta','durante','lato','sinistro','destro','sinistra','destra','troppo','sempre','della','delle','dalla','nella','quando','molto','fino','verso','mentre','tutta','tutto']);const kw=t=>words(t).filter(w=>!STOP.has(w));
+ const out={regole:[],altri:[]};parti.forEach(p=>{const W1=new Set(kw(p));let best=null,bs=0,bn=0;regole.forEach(r=>{const W2=new Set(kw(r.nome+' '+r.errore+' '+r.correzione));let n=0;W1.forEach(w=>{if(W2.has(w))n++});if(n>bn){bn=n;bs=n/(W1.size||1);best=r}});
+  const frase=p[0].toUpperCase()+p.slice(1);if(best&&bn>=1&&bs>=0.34)out.regole.push({id:best.id,errore:frase,correzione:best.correzione});else out.altri.push({errore:frase,correzione:''})});return out}
+async function manualVisual(items,frames,A,OL){let found=0;const keys=A.reps.length?[...new Set(A.reps.flatMap(r=>[r.start,Math.round((r.start+r.key)/2),r.key]))].slice(0,15):[0,Math.floor(frames.length/2)];
+ let R=null;if(S.key){try{const parts=[{text:`Guarda questi fotogrammi di "${P.esercizio}". Morgana ha indicato questi errori della cliente:\n${items.map((it,i)=>`${i+1}. ${it.errore}`).join('\n')}\nPer ognuno indica il fotogramma in cui si vede meglio e la zona del corpo. Rispondi solo con JSON: {"errori":[{"numero":1,"tempo":0.0,"punto":{"x":0.5,"y":0.5}}]} (tempo = uno dei tempi forniti, punto 0-1).`}];
+  for(const i of keys){const c=await grab(frames[i].t,512);parts.push({text:`t=${frames[i].t} s`});parts.push({inlineData:{mimeType:'image/jpeg',data:c.toDataURL('image/jpeg',.72).split(',')[1]}})}R=await gemini(parts)}catch(e){}}
+ const times=keys.map(i=>frames[i].t);
+ items.forEach((it,i)=>{const g=R&&(R.errori||[]).find(e=>+e.numero===i+1);const t=g&&isFinite(+g.tempo)?nearest(+g.tempo,times):frames[keys[Math.min(1,keys.length-1)]].t;if(g)found++;
+  const f=frames.reduce((a,b)=>Math.abs(b.t-t)<Math.abs(a.t-t)?b:a);const lm=f.raw||f.lm;
+  const fe=mk({t:uniqT(t),srcT:f.t,d:S.fz,kind:'errore',src:'video'});P.freezes.push(fe);P.marks.push(mk({type:'skel',only:OL,lm,color:'rosso',pts:[],fz:fe.id}));
+  if(g&&g.punto&&isFinite(+g.punto.x)){const x=clamp(+g.punto.x,0,1),y=clamp(+g.punto.y,0,1);P.marks.push(mk({type:'cerchio',pts:[[x,y],[x+0.07*Math.min(W,H)/W,y]],color:'rosso',fz:fe.id}))}
+  P.captions.push(mk({fz:fe.id,text:it.errore,lib:true}));
+  if(it.correzione){const fo=mk({t:uniqT(t+0.001),srcT:f.t,d:S.fz,kind:'corretto',src:'video'});P.freezes.push(fo);P.marks.push(mk({type:'skel',only:OL,lm,color:'verde',thin:true,pts:[],fz:fo.id}));POSE.cues(P.esercizio,{lm},A.c.s).forEach(l=>P.marks.push(mk({type:'freccia',pts:l,color:'verde',fz:fo.id})));P.captions.push(mk({fz:fo.id,text:it.correzione,lib:true}))}});
+ return `${items.length} correzioni scritte da te${S.key?` (${found} trovate nel video da Gemini, le altre a metà ripetizione: controlla il momento)`:', messe a metà ripetizione: controlla il momento'}`}
+
 async function visualCheck(D,frames,A){const ex=exFind(P.esercizio),ph=phrases(ex);const uq=a=>a.filter((x,i)=>x&&a.findIndex(y=>y.toLowerCase()===x.toLowerCase())===i);
  const gia=new Set(P.captions.map(c=>c.text.toLowerCase()));
  const E=uq([...D.visive.map(v=>v[0]),...ph.err]).filter(e=>!gia.has(e.toLowerCase())).slice(0,14);const C=uq([...D.visive.map(v=>v[1]),...ph.ric,...ph.mov,...ph.pos]).slice(0,30);
  if(!E.length)return 'nessun errore da controllare';
  let idx=[...new Set(A.reps.flatMap(r=>[r.start,r.key]))];if(idx.length<6){const n=frames.length;idx=[...new Set([...idx,...Array.from({length:8},(_,i)=>Math.round(i*(n-1)/7))])].sort((a,b)=>a-b)}idx=idx.slice(0,12);
- const parts=[{text:`Sei l'assistente di Morgana, personal trainer. Guarda questi fotogrammi di "${P.esercizio}" (vista ${P.vista}).
+ const parts=[{text:`Sei l'assistente di Morgana, personal trainer. Guarda questi fotogrammi di "${P.esercizio}" (vista ${P.vista||(POSE.R[P.esercizio]||{}).vista||'non indicata'}).
 ERRORI POSSIBILI (scegli solo tra questi):
 ${E.map((e,i)=>`${i+1}. ${e}`).join('\n')}
 CORREZIONI DI MORGANA (scegli solo tra queste):
@@ -750,7 +784,10 @@ async function exportPng(){if(unverified().length)return toast('Prima verifica t
 /* ---------- start ---------- */
 document.addEventListener('keydown',e=>{if(!document.querySelector('#v-editor.on')||/input|textarea|select/i.test(e.target.tagName))return;if(e.key===' '){e.preventDefault();PL.playing?stopPlay():startPlay()}if(e.key==='ArrowLeft')seek(V.currentTime-1/30);if(e.key==='ArrowRight')seek(V.currentTime+1/30);if((e.key==='Backspace'||e.key==='Delete')&&SEL)delMark(SEL);if(e.key==='z'&&(e.metaKey||e.ctrlKey))undo();if(e.key==='Escape'){TEMP=null}});
 V.addEventListener('seeked',()=>{if(!PL.playing)draw()});
-(async()=>{await idbOpen();await loadLib();renderProjects();requestAnimationFrame(loop)})();
+(async()=>{await idbOpen();await loadLib();renderProjects();requestAnimationFrame(loop);checkUpdate()})();
+// controllo aggiornamenti: se online c'è una versione nuova, mostra il pulsante per aggiornare
+async function checkUpdate(){try{const r=await fetch('index.html?ts='+Date.now(),{cache:'no-store'});const t=await r.text();const m=t.match(/const APPV='([^']+)'/);if(m&&m[1]!==APPV&&!document.getElementById('updBtn')){const b=document.createElement('button');b.id='updBtn';b.className='btn pri';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:90;box-shadow:0 6px 20px rgba(13,52,143,.3)';b.textContent='Nuova versione disponibile · Aggiorna';b.onclick=()=>{location.href=location.pathname+'?v='+encodeURIComponent(m[1])};document.body.appendChild(b)}}catch(_){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 </script>
 </body>
 </html>
